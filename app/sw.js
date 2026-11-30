@@ -3,7 +3,7 @@
 // · Fonts: the saved copy first (they never change).
 // · The planner's data is NOT here — it lives in the browser's storage, so a new version never touches it.
 // Change VERSION whenever this file or the CORE list changes; the app then offers "새로고침".
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CACHE = 'bw-planner-' + VERSION;
 const CORE = ['./', './index.html', './manifest.json', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
@@ -25,6 +25,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.pathname.includes('/guide/')) return;   // 사용법 videos: streamed by the browser itself (played in pieces, never stored here)
   if (url.origin === self.location.origin) {
     e.respondWith(fetch(req).then(res => keep(req, res))
       .catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('./index.html'))));
