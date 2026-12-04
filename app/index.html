@@ -1326,11 +1326,11 @@ body.boxaway .boxov{opacity:0;pointer-events:none}
 .qa2.inbox{padding:6px 0 4px;border-top:0;background:none}
 .boxrows{display:flex;flex-direction:column;gap:2px}
 /* ★ 중요: right after the words, the way a 세부 name follows them on the planner pages */
-.it:has(> .aux.star) > .tx{flex:0 1 auto}
-.it > .aux.star{margin-left:-.15em;font-size:.82em;color:var(--sub);padding-top:.1em}
-.it > .aux.star + *{margin-left:auto}
-.boxl .it > .aux.star + .tag{margin-left:.2em}
-.boxl .it > .tx{flex:0 1 auto}
+.itx:has(> .aux.star) > .tx{flex:0 1 auto}
+.itx > .aux.star{margin-left:-.15em;font-size:.82em;color:var(--sub);padding-top:.1em}
+.itx > .aux.star + *{margin-left:auto}
+.boxl .itx > .aux.star + .tag{margin-left:.2em}
+.boxl .itx > .tx{flex:0 1 auto}
 .boxl .it .bxdel{margin-left:auto}
 .boxl .it:has(> .aux.star) .tag{margin-left:.2em}
 
@@ -1743,6 +1743,19 @@ main.zm #pg{will-change:transform}
 #guide:not(.wide) .gl{font-size:12.5px;gap:4px}
 #guide:not(.wide) .gtext:not(.open) .gl li:not(:first-child){opacity:.35}
 
+/* ===== round 53 ===== */
+/* a row's words, time and 세부목표 are one group: as it was (side by side) — */
+.itx{display:contents}
+/* — but in the week · day columns, the weekly goals and the 목표 page lists they run on as one paragraph:
+   "사랑의미학 8시-10시 · 20:00 · 일렉기타" wraps by whole words instead of squeezing the words into a narrow column */
+#app#app .board .dcol .it.it:not(.spbar),#app#app .board .dbox .it.it:not(.spbar),#app#app .board .wkbox .it.it,#app#app .pwk .it.it,.hroad .it,.hstack .it{align-items:flex-start}
+#app#app .board .dcol .it.it:not(.spbar) .ck,#app#app .board .dbox .it.it:not(.spbar) .ck,#app#app .board .wkbox .it.it .ck,#app#app .pwk .it.it .ck{margin-top:.225em}
+:is(#app#app .board .dcol .it.it:not(.spbar),#app#app .board .dbox .it.it:not(.spbar),#app#app .board .wkbox .it.it,#app#app .pwk .it.it,.hroad .it,.hstack .it)>.itx{display:block;flex:1 1 auto;min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+:is(#app#app .board .dcol .it.it:not(.spbar),#app#app .board .dbox .it.it:not(.spbar),#app#app .board .wkbox .it.it,#app#app .pwk .it.it,.hroad .it,.hstack .it)>.itx>*{display:inline;margin-left:0;white-space:normal;flex:none;word-break:keep-all;overflow-wrap:anywhere}
+:is(#app#app .board .dcol .it.it:not(.spbar),#app#app .board .dbox .it.it:not(.spbar),#app#app .board .wkbox .it.it,#app#app .pwk .it.it,.hroad .it,.hstack .it)>.itx>*+*{margin-left:.3em}
+:is(#app#app .board .dcol .it.it:not(.spbar),#app#app .board .dbox .it.it:not(.spbar),#app#app .board .wkbox .it.it,#app#app .pwk .it.it,.hroad .it,.hstack .it)>.itx>.mmo{display:inline-flex;vertical-align:-.1em}
+:is(#app#app .board .dcol .it.it:not(.spbar),#app#app .board .dbox .it.it:not(.spbar),#app#app .board .wkbox .it.it,#app#app .pwk .it.it,.hroad .it,.hstack .it)>.itx>:is(.tmt,.stag,.tag,.aux){white-space:nowrap}
+
 /* ===== round 50 ===== */
 /* a month row too narrow: first the count goes, then the time, then the 세부목표 — the words last */
 #app#app .board.month .it.c1 .sumn,#app#app .board.month .it.c2 .tmt,#app#app .board.month .it.c3 .stag{display:none!important}
@@ -2117,7 +2130,7 @@ function itemRow(ref, kind, done, text, {tag='', drag=false, cls='', hc=null, sr
   const sb = sbOf(src), style = (hc ? hcStyle(hc) + ';' : '') + (sb ? sbStyle(src) : '');
   const stag = sb ? `<span class="stag">${esc(sb.name)}</span>` : '';
   const fl = !done && failOf(ref);
-  return `<div class="it${cls?' '+cls:''}${hc?' k-hg':''}${sb?' k-sb':''}${done?' done':''}${fl?' fail':''}" data-ref="${ref}"${drag?' data-drag':''}${style?` style="${style}"`:''}>${mark(kind,done,fl?'fail':'')}<span class="tx">${esc(text)}</span>${time?`<span class="tmt">${tmShow(time)}</span>`:''}${stag}${tag}${memo ? memoBtn(ref) : ''}</div>${memoBox(ref, memo)}`;
+  return `<div class="it${cls?' '+cls:''}${hc?' k-hg':''}${sb?' k-sb':''}${done?' done':''}${fl?' fail':''}" data-ref="${ref}"${drag?' data-drag':''}${style?` style="${style}"`:''}>${mark(kind,done,fl?'fail':'')}<span class="itx"><span class="tx">${esc(text)}</span>${time?`<span class="tmt">${tmShow(time)}</span>`:''}${stag}${tag}${memo ? memoBtn(ref) : ''}</span></div>${memoBox(ref, memo)}`;
 }
 const tagOf = (cat, sub) => sub && subById(sub) ? `<span class="tag">${esc(subById(sub).name)}</span>`
   : cat && cat!=='base' && catById(cat) ? `<span class="tag">${esc(catById(cat).name)}</span>` : '';
