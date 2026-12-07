@@ -3260,15 +3260,18 @@ function vPages(){
 const pgHTML = () => vOn() ? vPages() : body();
 let vBusy = false, vRaf = 0;
 // after drawing: the page in view stays exactly where it was (or this page's top at the top of the screen)
+let vSetEl = null, vSetTop = 0, vIdle = 0, vTouch = false, vLast = 0;
+const vMark = el => { vSetEl = el; vSetTop = el.scrollTop; };   // a move made by the app itself: not the user scrolling
+const vZoomed = () => Z.s > 1.01 || !!app.querySelector('main.zm');
 function vAnchor(){ if (!vOn()) return; const m = app.querySelector('main'); if (!m) return;
   m.style.setProperty('--vph', m.clientHeight + 'px');
   const a = st.vAt; st.vAt = null;
   const pg = (a && m.querySelector(`.vpg[data-key="${a.key}"]`)) || m.querySelector('.vpg[data-off="0"]'); if (!pg) return;
-  vBusy = true; m.scrollTop += pg.getBoundingClientRect().top - m.getBoundingClientRect().top - (a ? a.dy : 0);
+  vBusy = true; m.scrollTop += pg.getBoundingClientRect().top - m.getBoundingClientRect().top - (a ? a.dy : 0); vMark(m); vLast = 0;
   requestAnimationFrame(() => requestAnimationFrame(() => { vBusy = false; })); }
 // scrolled so far that the page before / after fills the middle of the screen: that page becomes this one, and new neighbours are added
 function vScroll(m){
-  if (!vOn() || vBusy || st.ed || st.qp || drag) return;
+  if (!vOn() || vBusy || st.ed || st.qp || drag || vZoomed()) return;
   const mr = m.getBoundingClientRect(), mid = mr.top + m.clientHeight / 2;
   const p = [...m.querySelectorAll(':scope > #pg > .vpg')].find(p => { const r = p.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
   if (!p || p.dataset.off==='0') return;
@@ -3295,7 +3298,7 @@ function hRows(){
   const s0 = vSnap(), seen = new Set(), out = [];
   [-2, -1, 0, 1, 2].forEach(off => { Object.assign(st, s0); if (off) vStep(off); let first = true;
     halRows0().forEach(r => { if (seen.has(r.rk)) return; seen.add(r.rk);
-      const lab = first && !r.range ? r.lab.replace(/<b>\d+<\/b>/, `<b>${md(r.a)}</b>`) : first && st.view==='year' ? `<b>${r.a.slice(0,4)}.${+r.a.slice(5,7)}월</b>` : r.range && st.view==='month' ? `<b>${md(r.a)}</b><span>${r.lab.replace(/<[^>]+>/g, '')}</span>` : r.lab;
+      const lab = first && st.view==='year' ? `<b>${r.a.slice(0,4)}</b><span>${+r.a.slice(5,7)}월</span>` : first && st.view==='month' ? `<b>${st.m + 1}월</b>` : r.lab;   // (st is that period's here)
       out.push({...r, lab, po:off, blk:r.blk || first}); first = false; }); });
   Object.assign(st, s0); return out;
 }
@@ -3303,18 +3306,33 @@ function hAnchor(){ if (!vMode() || !st.hal) return; const t = app.querySelector
   t.classList.add('vroll'); t.style.height = Math.max(260, m.getBoundingClientRect().bottom - t.getBoundingClientRect().top - 6) + 'px';
   const a = st.vAt, hd = t.querySelector('.hh.subh')?.offsetHeight || 32; st.vAt = null;
   const r = (a && t.querySelector(`.hlab[data-rk="${a.key}"]`)) || t.querySelector('.hlab[data-po="0"]'); if (!r) return;
-  vBusy = true; t.scrollTop += r.getBoundingClientRect().top - t.getBoundingClientRect().top - (a ? a.dy : hd);
+  vBusy = true; t.scrollTop += r.getBoundingClientRect().top - t.getBoundingClientRect().top - (a ? a.dy : hd); vMark(t); vLast = 0;
   requestAnimationFrame(() => requestAnimationFrame(() => { vBusy = false; })); }
 function hScroll(t){
-  if (!vMode() || !st.hal || vBusy || st.ed || st.qp || drag) return;
+  if (!vMode() || !st.hal || vBusy || st.ed || st.qp || drag || vZoomed()) return;
   const tr = t.getBoundingClientRect(), mid = tr.top + t.clientHeight / 2;
   const r = [...t.querySelectorAll('.hlab[data-po]')].find(r => { const b = r.getBoundingClientRect(); return b.top <= mid && b.bottom > mid; });
   if (!r || r.dataset.po==='0') return;
-  st.vAt = {key:r.dataset.rk, dy:r.getBoundingClientRect().top - tr.top}; vStep(Math.sign(+r.dataset.po));
+  const po = +r.dataset.po; st.vAt = {key:r.dataset.rk, dy:r.getBoundingClientRect().top - tr.top}; for (let i = 0; i < Math.abs(po); i++) vStep(Math.sign(po));
   MEMO = new Map(); try { const h = app.querySelector('header'); if (h) h.outerHTML = header(); t.innerHTML = halTable(); hAnchor(); fitTitle(); } finally { MEMO = null; }
 }
-document.addEventListener('scroll', e => { const t = e.target; if (!t || t.nodeType!==1 || vRaf) return;
-  if (t.tagName==='MAIN' || t.classList.contains('htable')) vRaf = requestAnimationFrame(() => { vRaf = 0; if (t.tagName==='MAIN') vScroll(t); else hScroll(t); }); }, true);
+// while scrolling only the title follows the page in the middle; the pages themselves change once it all comes to rest
+function vSettle(){ vIdle = 0; if (vTouch || !vMode()) return; const m = app.querySelector('main'); if (m && vOn()) vScroll(m);
+  const t = app.querySelector('.htable.vroll'); if (t && st.hal) hScroll(t); }
+const vLater = () => { clearTimeout(vIdle); vIdle = setTimeout(vSettle, 160); };
+function vTitle(t){ if (vZoomed() || st.ed || st.qp) return; let off = 0;
+  const tr = t.getBoundingClientRect(), mid = tr.top + t.clientHeight / 2, at = el => { const r = el.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; };
+  if (t.tagName==='MAIN'){ if (!vOn()) return; const p = [...t.querySelectorAll(':scope > #pg > .vpg')].find(at); off = p ? +p.dataset.off : 0; }
+  else { if (!st.hal) return; const r = [...t.querySelectorAll('.hlab[data-po]')].find(at); off = r ? +r.dataset.po : 0; }
+  if (off===vLast) return; vLast = off;
+  const s0 = vSnap(); for (let i = 0; i < Math.abs(off); i++) vStep(Math.sign(off));
+  const h = app.querySelector('header'); if (h) h.outerHTML = header(); Object.assign(st, s0); fitTitle(); }
+document.addEventListener('touchstart', () => { vTouch = true; clearTimeout(vIdle); }, {passive:true, capture:true});
+['touchend', 'touchcancel'].forEach(n => document.addEventListener(n, e => { if (e.touches.length) return; vTouch = false; if (vMode()) vLater(); }, {passive:true, capture:true}));
+document.addEventListener('scroll', e => { const t = e.target; if (!t || t.nodeType!==1 || !(t.tagName==='MAIN' || t.classList.contains('htable'))) return;
+  if (t===vSetEl && Math.abs(t.scrollTop - vSetTop) < 1) return;   // the app's own move
+  vSetEl = null; if (!vMode() || vZoomed()) return; vLater();
+  if (!vRaf) vRaf = requestAnimationFrame(() => { vRaf = 0; vTitle(t); }); }, true);
 const body = () => st.hal ? halView() : st.view==='year' || st.view==='years' ? yearView() : st.view==='month' ? monthView() : weekView();
 function refreshBehind(){
   const m = app.querySelector('main'), top = m.scrollTop, ht = app.querySelector('.htable'), hs = ht && [ht.scrollTop, ht.scrollLeft];
@@ -4891,7 +4909,7 @@ function applyZoom(){
   pg.style.transformOrigin = '0 0'; pg.style.transform = on ? `translate(${-Z.x}px,${-Z.y}px) scale(${Z.s})` : '';
   zchip.hidden = !on || !!(st.ed || st.qp || st.setOpen); zchip.textContent = `${Math.round(Z.s*100)}% · 원래 크기로`;
 }
-function zoomOut(){ const m = app.querySelector('main'), t = Z.y / Z.s; Z.s = 1; Z.x = 0; Z.y = 0; applyZoom(); if (m) m.scrollTop = t; }
+function zoomOut(){ const m = app.querySelector('main'), t = Z.y / Z.s; Z.s = 1; Z.x = 0; Z.y = 0; Z.g = null; applyZoom(); if (m) m.scrollTop = t; vvReset(true); }
 const zchip = document.createElement('button'); zchip.className = 'zchip'; zchip.hidden = true; document.body.appendChild(zchip);
 zchip.addEventListener('click', zoomOut);
 const tdist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
@@ -4904,7 +4922,7 @@ document.addEventListener('touchstart', e => {
     // an open 생성 · 수정 bar grows and shrinks with the fingers, then settles back to the phone's size when they lift
     const ov = [...app.querySelectorAll('.ov.qov .qa2, #qpop')].map(el => { const q = el.getBoundingClientRect(); el.style.transition = 'none'; el.style.transformOrigin = `${cx - q.left}px ${cy - q.top}px`; return el; });
     const y0 = Z.s > 1.01 ? Z.y : Z.y + m.scrollTop;   // (not zoomed yet: where the page is scrolled to)
-    Z.g = {d0:tdist(a, b) || 1, s0:Z.s, ov, px:(Z.x + cx - r.left)/Z.s, py:(y0 + cy - r.top)/Z.s};   // the page point under the fingers stays under them
+    Z.g = {d0:Math.max(40, tdist(a, b)), s0:Z.s, ov, px:(Z.x + cx - r.left)/Z.s, py:(y0 + cy - r.top)/Z.s};   // the page point under the fingers stays under them
     return;
   }
   // zoomed in: one finger moves around the page (a sheet's dimmed part too; a tap there still closes it)
@@ -4933,7 +4951,15 @@ document.addEventListener('touchend', e => {
     ov.forEach(el => { el.style.transition = 'transform .22s cubic-bezier(.4,0,.2,1)'; el.style.transform = ''; setTimeout(() => { el.style.transition = ''; }, 260); });
     st.noClick = Date.now(); }
   if (zpan && !e.touches.length){ if (zpan.on) st.noClick = Date.now(); zpan = null; } }, {passive:true});
-document.addEventListener('touchcancel', () => { zpan = null; }, {passive:true});
+document.addEventListener('touchcancel', e => { zpan = null;   // (the phone took the touch away mid-pinch: finish it like lifting the fingers)
+  if (Z.g && e.touches.length < 2){ const ov = Z.g.ov; Z.g = null; if (Z.s < 1.08) zoomOut(); ov.forEach(el => { el.style.transition = ''; el.style.transform = ''; }); st.noClick = Date.now(); } }, {passive:true});
+// the browser's own zoom is never wanted (the app zooms the page itself): if it still happens, it goes back to the phone's size
+function vvReset(force){ const vv = window.visualViewport; if (!vv || vv.scale <= 1.02) return;
+  if (!force && document.activeElement?.matches?.('input, textarea, select')) return;
+  const mt = document.querySelector('meta[name="viewport"]'); if (!mt) return; const c0 = mt.getAttribute('content') || '';
+  mt.setAttribute('content', c0.replace(/,\s*maximum-scale=[^,]*/g, '') + ', maximum-scale=1'); setTimeout(() => mt.setAttribute('content', c0), 400); }
+document.addEventListener('touchend', e => { if (!e.touches.length) setTimeout(() => vvReset(false), 350); }, {passive:true});
+document.addEventListener('focusout', () => setTimeout(() => vvReset(false), 350));
 document.addEventListener('gesturestart', e => e.preventDefault());   // (Safari) never the browser's own zoom
 document.addEventListener('gesturechange', e => e.preventDefault());
 addEventListener('resize', () => { if (Z.s > 1.01){ layout(); applyZoom(); } });
