@@ -641,6 +641,16 @@ html.dark .dwh{color:#ff8a80}
 #app#app#app#app .board .it.it.inlane>.ck{margin-top:0;align-self:center;transform:none}
 /* a finished row in a lane keeps the lane's height: its line is drawn in the middle */
 #app#app#app#app#app.fold .board .it.it.inlane.fdd{height:1.35em;padding-top:calc((1.35em - 2.5px) / 2);padding-bottom:calc((1.35em - 2.5px) / 2);margin-top:1px;margin-bottom:1px;background-clip:content-box}
+/* 설정 → 넘기기 · 세로로: the pages before and after lie above and below this one, like a scroll — drag and they slide in */
+main.vroll{overflow-y:auto!important;overscroll-behavior-y:contain}
+main.vroll #pg{height:auto!important;display:flex;flex-direction:column}
+.vpg{flex:none;position:relative;padding-bottom:22px}
+.vpg.fill{height:var(--vph,100vh)}
+.vpg.fill>.board{height:100%}
+.vpg+.vpg,.vpg[data-off="0"]{border-top:0}
+.vpg::before{content:attr(data-name);display:block;font-size:11px;letter-spacing:.06em;color:var(--mute);padding:0 2px 6px}
+.vpg[data-off="0"]::before{color:var(--ink)}
+.htable.vroll{overflow-y:auto;overscroll-behavior-y:contain}
 .board .it.spbar>.spj{position:absolute;left:0;top:0;bottom:0;z-index:-1;border-radius:.6em;pointer-events:none}
 /* 기간 on one day at a time: its days under the words; hidden in the small month cells */
 .it .aux.span{letter-spacing:0;font-variant-numeric:tabular-nums}
@@ -1509,6 +1519,7 @@ main.zm #pg{will-change:transform}
 .qrseg{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .qrseg .qcl{margin-right:4px}
 .qrseg .qc{height:30px;padding:0 12px;font-size:12px}
+.qmseg{margin:0 0 6px}
 .qcard #rdows{margin-top:-2px}
 .qa2 .qc.cal.rp{border-color:var(--ink);color:var(--ink)}
 
@@ -2206,14 +2217,15 @@ const spanTag = (k, i) => i.end ? `<span class="aux span">${md(homeOf(k,i))}–$
 const tdRow = (k, i) => { const yr = yrRef(k, i); return itemRow(yr || `days|${homeOf(k,i)}|${i.id}`, 'td', yr ? !!i.ydone?.[rpKey(i, k)] : i.done, i.text, {drag:!yr, cls:'k-td', hc:hcOf(i), src:i, tag:spanTag(k,i) + yrTag(i), time:i.time, memo:i.memo}); };
 const evRow = (k, i) => { const yr = yrRef(k, i); return itemRow(yr || `days|${homeOf(k,i)}|${i.id}`, 'ev', yr ? !!i.ydone?.[rpKey(i, k)] : i.done, i.text, {drag:!yr, cls:'k-ev', hc:hcOf(i), src:i, tag:spanTag(k,i) + yrTag(i), time:i.time, memo:i.memo}); };
 const ovOf = (o, k) => o?.ov?.[k] || null;
+const memoOn = (o, k) => [o?.memo, o?.ov?.[k]?.memo].filter(Boolean).join('\n');   // a 반복's memo on one day: the whole one, then that day's own
 const txtOn = (o, k) => ovOf(o, k)?.text ?? o.text;
 // a week / month shown as one line: the changed name only when every day there got that same name
 const rangeTxt = (o, ks) => { const l = ks.map(k => txtOn(o, k)); return l.length && l.every(t => t===l[0]) ? l[0] : o.text; };
 const evOn = (o, k) => { const v = ovOf(o, k); return v && 'ev' in v ? v.ev : !!o.ev; };
 const rangeEv = (o, ks) => { const l = ks.map(k => evOn(o, k)); return l.length && l.every(x => x===l[0]) ? l[0] : !!o.ev; };
-const rtRow = (k, x) => itemRow(`rt|${k}|${x.r.id}`, evOn(x.r,k) ? 'ev' : 'td', x.done, txtOn(x.r,k), {drag:st.view==='day' && !st.hal, cls:'rtn ' + (evOn(x.r,k) ? 'k-ev' : 'k-td'), hc:hcOf(x.r), tag:REP, time:x.r.time, memo:x.r.memo});
+const rtRow = (k, x) => itemRow(`rt|${k}|${x.r.id}`, evOn(x.r,k) ? 'ev' : 'td', x.done, txtOn(x.r,k), {drag:st.view==='day' && !st.hal, cls:'rtn ' + (evOn(x.r,k) ? 'k-ev' : 'k-td'), hc:hcOf(x.r), tag:REP, time:x.r.time, memo:memoOn(x.r, k)});
 const msRow = (m, tag) => itemRow(`ms||${m.id}`, 'td', m.done, m.text, {drag:true, cls:'msi k-td', hc:hcOf(m), src:m, tag: tag ? tagOf(null, m.sub) : ''});
-const stRow = (k, x) => itemRow(`ss|${k}|${x.m.id}`, evOn(x.m,k) ? 'ev' : 'td', x.done, txtOn(x.m,k), {drag:st.view==='day' && !st.hal, cls:'step ' + (evOn(x.m,k) ? 'k-ev' : 'k-td'), hc:hcOf(x.m), src:x.m, tag:REP, time:x.m.time, memo:x.m.memo});
+const stRow = (k, x) => itemRow(`ss|${k}|${x.m.id}`, evOn(x.m,k) ? 'ev' : 'td', x.done, txtOn(x.m,k), {drag:st.view==='day' && !st.hal, cls:'step ' + (evOn(x.m,k) ? 'k-ev' : 'k-td'), hc:hcOf(x.m), src:x.m, tag:REP, time:x.m.time, memo:memoOn(x.m, k)});
 
 /* ---------- one day ---------- */
 function dayData(k){
@@ -2315,15 +2327,16 @@ function cellHTML(k, lvl=0){
 const mvCls = () => S.set.emo===0 ? ' mv-ne' : '';   // 월 달력: 이모지(체크 표시) 숨기기   // 월 달력: corners · marks · words, per version
 const growRows = () => true;   // rows always grow to hold every line   // 전체 · 막대: rows grow to hold every line
 // a month row too narrow gives up, in this order: the count (요약) · the time · the 세부목표 — and only then its words
+let LR = null; const $$ = sel => (LR || app).querySelectorAll(sel);   // layout of one page only (세로로: the page just added)
 function trimRows(){
-  let rows = [...app.querySelectorAll('.board.month .cell .cb .it, .board.month .wrow .wlist .it')];
+  let rows = [...$$('.board.month .cell .cb .it, .board.month .wrow .wlist .it')];
   const cut = el => { const t = el.querySelector('.tx'); return t && t.scrollWidth > t.clientWidth + 1; };
   rows.forEach(el => el.classList.remove('c1', 'c2', 'c3'));
   ['c1', 'c2', 'c3'].forEach(c => { rows = rows.filter(cut); rows.forEach(el => el.classList.add(c)); });
 }
 function fitCells(){
   if (growRows()){ syncRows();
-    app.querySelectorAll('.month .cb .it').forEach(el => { const c = getComputedStyle(el).backgroundColor; if (!c || c==='transparent' || /rgba\(.*,\s*0\)$/.test(c)) el.classList.add('bnc'); });   // no colour → only a hairline
+    $$('.month .cb .it').forEach(el => { const c = getComputedStyle(el).backgroundColor; if (!c || c==='transparent' || /rgba\(.*,\s*0\)$/.test(c)) el.classList.add('bnc'); });   // no colour → only a hairline
     trimRows(); return; }
   app.querySelectorAll('.month .cb[data-iso]').forEach(b => {
     if (b.closest('.cell.out')) return;
@@ -2337,23 +2350,29 @@ function fitCells(){
 }
 // 요약 끄기: every row grows to show everything; calendar rows and weekly rows keep the same height
 function syncRows(){
-  const cal = app.querySelector('.month .cal'), wk = app.querySelector('.month .wkbox'); if (!cal) return;
-  app.querySelectorAll('.month .cb[data-iso]').forEach(b => { if (!b.closest('.cell.out')) b.innerHTML = cellHTML(b.dataset.iso, 0); });
-  app.querySelectorAll('.month .wrow[data-w]').forEach(r => { r.querySelector('.wlist').innerHTML = weekContent(r.dataset.w, 0, true); });
+  if (!$$('.month .cal').length) return;
+  $$('.month .cb[data-iso]').forEach(b => { if (!b.closest('.cell.out')) b.innerHTML = cellHTML(b.dataset.iso, 0); });   // (주간목표 rows are drawn by monthView already)
   try { spanFill(); } catch(e) {}   // rows move up into empty 기간 lanes before the rows are measured
-  app.querySelectorAll('.board.month .cell .cb').forEach(cb => { const d = cb.querySelector('.rpdots'); cb.style.paddingBottom = d ? (d.offsetHeight + 4) + 'px' : ''; });   // room for the 반복 dots (one line or two)
-  const n = +cal.dataset.rows, auto = Array(n).fill('auto').join(' ');
-  [cal, wk].forEach(el => { if (el) el.style.transition = 'none'; });   // measuring must not play the unfold animation
-  cal.style.gridTemplateRows = auto; if (wk) wk.style.gridTemplateRows = auto;
-  const cells = [...cal.children], rows = [...(wk?.children || [])];
-  const hs = Array.from({length:n}, (_,i) => Math.max(st.portrait ? 64 : 96, ...cells.slice(i*7, i*7+7).map(c => c.offsetHeight), rows[i] ? rows[i].offsetHeight : 0));
-  const t = hs.map(h => h + 'px').join(' ');
-  cal.style.gridTemplateRows = t; if (wk) wk.style.gridTemplateRows = t;
-  void cal.offsetHeight; requestAnimationFrame(() => [cal, wk].forEach(el => { if (el) el.style.transition = ''; }));
+  $$('.board.month .cell .cb').forEach(cb => { const d = cb.querySelector('.rpdots'); cb.style.paddingBottom = d ? (d.offsetHeight + 4) + 'px' : ''; });   // room for the 반복 dots (one line or two)
+  sizeRows([...$$('.board.month')].map(bd => [bd.querySelector('.cal'), bd.querySelector('.wkbox')]).filter(x => x[0]));   // (세로로: every month on the scroll)
+}
+function sizeRows(bs){   // [[cal, wkbox], …]: all set loose, then all measured, then all set — one layout, not one per month
+  const els = bs.flat().filter(Boolean); if (!els.length) return;
+  els.forEach(el => { el.style.transition = 'none'; });   // measuring must not play the unfold animation
+  bs.forEach(([cal, wk]) => { const auto = Array(+cal.dataset.rows).fill('auto').join(' '); cal.style.gridTemplateRows = auto; if (wk) wk.style.gridTemplateRows = auto; });
+  const ts = bs.map(([cal, wk]) => { const n = +cal.dataset.rows, cells = [...cal.children], rows = [...(wk?.children || [])];
+    return Array.from({length:n}, (_,i) => Math.max(st.portrait ? 64 : 96, ...cells.slice(i*7, i*7+7).map(c => c.offsetHeight), rows[i] ? rows[i].offsetHeight : 0)).map(h => h + 'px').join(' '); });
+  bs.forEach(([cal, wk], i) => { cal.style.gridTemplateRows = ts[i]; if (wk) wk.style.gridTemplateRows = ts[i]; });
+  void els[0].offsetHeight; requestAnimationFrame(() => els.forEach(el => { el.style.transition = ''; }));
 }
 function sizeCal(){ // tall screens: the month (and the unfolded week) fill the screen, cells never shorter than wide
   if (!st.portrait || st.hal || (growRows() && st.view==='month')) return;
   if (st.view==='day'){ const el = app.querySelector('.board .days'); if (el) el.style.height = ''; return; }   // 일: the list as long as it is, the time table under it
+  if (vOn()){ const m = app.querySelector('main');   // 세로로: every page as tall as the screen allows, wherever it is on the scroll
+    $$('.vpg .board .cal, .vpg .board .days').forEach(el => { el.style.height = ''; const b = el.closest('.board');
+      const room = Math.floor(m.clientHeight - (el.getBoundingClientRect().top - el.closest('.vpg').getBoundingClientRect().top) - 36);
+      const h = Math.max(Math.ceil(b.clientWidth * monthGrid(st.y, st.m).length / 7) + 2, room); el.style.height = h + 'px';
+      const wb = b.querySelector('.wkbox'); if (wb) wb.style.height = h + 'px'; }); return; }
   const el = app.querySelector('.board .cal, .board .days'); if (!el) return;
   el.style.height = '';
   const main = app.querySelector('main'), board = app.querySelector('.board'), rows = monthGrid(st.y, st.m).length;
@@ -2372,17 +2391,20 @@ function weekIndex(){ const i = monthGrid(st.y, st.m).findIndex(w => iso(w[0])==
 function fitBoxes(){ try {
   const tx = app.querySelector('.board.month .cell .cb .it.it .tx, .board .dcol .it.it .tx, .board .wrow .it.it .tx, .pwk .it.it .tx'); if (!tx) return;
   const it = tx.closest('.it'), ck = it?.querySelector('.ck'); if (!ck) return;
-  app.style.setProperty('--ckdy', '0px');
+  const cs0 = getComputedStyle(tx), fk = `${cs0.fontWeight}|${cs0.fontSize}|${cs0.fontFamily}|${document.fonts?.size || 0}|${document.fonts?.status}`;
+  if (fitBoxes.k===fk){ if (app.style.getPropertyValue('--ckdy')!==fitBoxes.v) app.style.setProperty('--ckdy', fitBoxes.v); return; }   // same font as last time: the same nudge
+  const cur = parseFloat(app.style.getPropertyValue('--ckdy')) || 0;   // the box is already moved by this much: measured from there
   const pr = document.createElement('span'); pr.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'; tx.prepend(pr);
   const base = pr.getBoundingClientRect().bottom; pr.remove();   // where the letters stand
   const cs = getComputedStyle(tx), fs = parseFloat(cs.fontSize) || 12;
   const c = (fitBoxes.c ||= document.createElement('canvas').getContext('2d')); c.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
   const t = c.measureText('가나다라마바사한글일정'); if (!t.actualBoundingBoxAscent) return;
   const mid = base - (t.actualBoundingBoxAscent - t.actualBoundingBoxDescent) / 2, r = ck.getBoundingClientRect();   // the middle of the letters · of the box
-  const dy = (mid - (r.top + r.height / 2)) / fs - .05; if (Math.abs(dy) < 2) app.style.setProperty('--ckdy', dy.toFixed(3) + 'em'); } catch(e) {} }
+  const dy = (mid - (r.top + r.height / 2)) / fs + cur - .05, v = Math.abs(dy) < 2 ? dy.toFixed(3) + 'em' : '0px';
+  fitBoxes.k = fk; fitBoxes.v = v; if (app.style.getPropertyValue('--ckdy')!==v) app.style.setProperty('--ckdy', v); } catch(e) {} }
 // 기간 lanes keep every bar level; a day with nothing in a lane above one of its bars lends that room to its own rows (next ones first, one line each)
 function spanFill(){
-  new Set([...app.querySelectorAll('.board .cell .cb .spgap, .board .days:not(.one) .dcol .spgap')].map(g => g.parentElement)).forEach(box => {
+  new Set([...$$('.board .cell .cb .spgap, .board .days:not(.one) .dcol .spgap')].map(g => g.parentElement)).forEach(box => {
     const gaps = [...box.querySelectorAll(':scope > .spgap')]; if (!gaps.length) return;
     const all = [...box.children], from = Math.max(...[...box.querySelectorAll(':scope > .spgap, :scope > .spbar')].map(e => all.indexOf(e))) + 1;
     const rows = all.slice(from).filter(e => e.matches('.it[data-ref]:not(.spbar)') && !e.nextElementSibling?.classList.contains('itmemo'));   // the day's first rows, in their own order — ticked ones stay where they are
@@ -2392,8 +2414,8 @@ function spanFill(){
 // 기간: the pieces of one week are joined into one bar (drawn once, under them) and its name runs along the whole bar
 function spanJoin(){ try { spanFill();
   const by = new Map();
-  app.querySelectorAll('.board .cell .cb .it.spbar, .board .dcol .it.spbar').forEach(el => { const k = el.closest('[data-iso]')?.dataset.iso; if (!k) return;
-    const key = el.dataset.ref + '@' + iso(mondayOf(pIso(k))); if (!by.has(key)) by.set(key, []); by.get(key).push({el, k}); });
+  $$('.board .cell .cb .it.spbar, .board .dcol .it.spbar').forEach(el => { const k = el.closest('[data-iso]')?.dataset.iso; if (!k) return;
+    const key = (el.closest('.vpg')?.dataset.off ?? '') + '|' + el.dataset.ref + '@' + iso(mondayOf(pIso(k))); if (!by.has(key)) by.set(key, []); by.get(key).push({el, k}); });
   by.forEach(l => {
     l.sort((a, b) => a.k.localeCompare(b.k)); const f = l[0].el, z = l[l.length - 1].el;
     if (!f.dataset.bgc){ const cs = getComputedStyle(f); f.dataset.bgc = cs.backgroundColor; f.dataset.bgi = cs.backgroundImage; }
@@ -2521,7 +2543,7 @@ function monthView(){
     <div class="wh"><span>WEEKLY</span></div>
     <div class="cal" data-rows="${g.length}" style="grid-template-rows:${rows}">${cells}</div>
     <div class="wkbox" style="grid-template-rows:${rows}">${wrows}</div></div>`
-    + (st.portrait ? `<div class="pagehint">옆으로 넘겨 다른 달로</div>` : '');
+    + (st.portrait ? `<div class="pagehint">${vMode() ? '위아래로 끌어 다른 달로' : '옆으로 넘겨 다른 달로'}</div>` : '');
 }
 
 /* ---------- week (tall screens: the box holds only the chosen day; 달력 ⇄ 주간목표 like the month) ---------- */
@@ -2539,7 +2561,7 @@ function weekView(){
     : stk ? `<div class="wstack">${days.map(dbox).join('')}</div>` : `<div class="days">${days.map(col).join('')}</div>`;
   const box = `<div class="wkbox one" style="grid-template-rows:1fr"><div class="wrow" data-drop="weeks|${mon}">${weekContent(mon)}</div></div>`;
   return `<div class="board week${P?' v2':''}${goal?' pgoal':''}${one?' day':''}${stk?' stk':''}"><div class="dow">${heads}</div><div class="wh">${foldBtn}<button class="whb" data-act="goMonth" title="월간으로 접기">WEEK ${wi+1}</button></div>${cols}${box}</div>`
-    + (P ? `<div class="pagehint">${one ? '옆으로 넘겨 다른 날로 · 요일을 눌러 이동' : '하루를 누르면 크게 · 옆으로 넘겨 다른 주로'}</div>` : '');
+    + (P ? `<div class="pagehint">${one ? (vMode() ? '위아래로 끌어 다른 날로 · 요일을 눌러 이동' : '옆으로 넘겨 다른 날로 · 요일을 눌러 이동') : (vMode() ? '하루를 누르면 크게 · 위아래로 끌어 다른 주로' : '하루를 누르면 크게 · 옆으로 넘겨 다른 주로')}</div>` : '');
 }
 /* ---------- 일 page (experiment): a time table beside the list, painted like a highlighter ----------
    S.tt[day] = {key: [slot, …]}; key = d:<id> (a 할일 · 일정 of that day) · m:<id> (할일 반복) · r:<id> (반복)
@@ -2689,7 +2711,7 @@ function visSubs(){
   if (st.hsub==='all') return subsOf(st.hcat).filter(shown);
   return [subById(st.hsub)].filter(Boolean);
 }
-function halRows(){
+function halRows0(){
   if (st.view==='years'){ const cy = today.getFullYear();
     return Array.from({length:5}, (_,i) => { const y = st.y + i, key = y===cy ? TODAY : y < cy ? `${y}-12-31` : `${y}-01-01`;
       return {key, rk:'y:'+y, a:`${y}-01-01`, b:`${y}-12-31`, range:true, go:`data-act="halYear" data-y="${y}"`, lab:`<b>${y}</b>`, blk:true, td:y===cy}; }); }
@@ -2832,7 +2854,7 @@ function halTable(){
   const subs = visSubs();
   if (!subs.length) return `<div class="empty"><b>세부목표가 없어요</b>위에서 목표를 고르고 “+ 세부목표”로 세부목표(예: 공부 → 수학)를 만들어 주세요.</div>`;
   // the dates (week / day / month) in one box; each 할일 gets its own roadmap box, with gaps between them
-  const rows = halRows(), groups = userCats().map(c => ({c, subs:subs.filter(s => s.cat===c.id)})).filter(g => g.subs.length);
+  const rows = hRows(), groups = userCats().map(c => ({c, subs:subs.filter(s => s.cat===c.id)})).filter(g => g.subs.length);
   const two = false, top = 1, last = rows.length-1;   // no small 할일 name row above the 세부할일 names (the chips on top already say it)
   delete S.set.rmv;   // (the picture roadmaps 6–9 are gone)
   const nolab = true;   // the dates beside the roadmap: small words only, no box (chosen)
@@ -2841,7 +2863,7 @@ function halTable(){
   const what = st.view==='years' ? `${st.y}–${st.y+4}` : st.view==='year' ? `${st.y}` : st.view==='month' ? `${st.y}.${st.m+1}` : `${st.y}.${st.m+1}.w${weekIndex()+1}`;
   let h = `<div class="hh corner" style="grid-row:1/${top+1};grid-column:1">${what}</div>`;
   if (two) groups.forEach(g => { h += `<button class="hh cat cf cl" data-col="c:${g.c.id}" data-fk="g:${g.c.id}" data-act="hcat" data-c="${g.c.id}" title="${esc(g.c.name)} 전체" style="grid-row:1;grid-column:${g.start}/span ${g.subs.length}">${ring(pct(progCat(g.c.id)), 18, g.c.color, esc(catLabel(g.c)), 2)}<span class="nm">${esc(g.c.name)}</span></button>`; });
-  rows.forEach((r,i) => { h += `<div class="hlab${r.blk?' blk':''}${r.td?' td':''}${r.go?' go':''}${i===last?' rl':''}${i===0?' r0':''}" data-rk="${r.rk}"${r.go?` ${r.go} title="열어 보기"`:''} style="grid-row:${i+top+1};grid-column:1">${r.lab}</div>`; });
+  rows.forEach((r,i) => { h += `<div class="hlab${r.blk?' blk':''}${r.td?' td':''}${r.go?' go':''}${i===last?' rl':''}${i===0?' r0':''}" data-rk="${r.rk}"${r.po!=null ? ` data-po="${r.po}"` : ''}${r.go?` ${r.go} title="열어 보기"`:''} style="grid-row:${i+top+1};grid-column:1">${r.lab}</div>`; });
   groups.forEach(g => g.subs.forEach((s,ci) => {
     const col = place[s.id], L2 = lanesOf(s.id), edge = (ci===0 ? ' cf' : '') + (ci===g.subs.length-1 ? ' cl' : '');
     const cc = catById(s.cat)?.color || '#8a8a8a', pp = pct(progSub(s.id));   // each column wears its 할일's colour; a slim bar shows how far it's got
@@ -2855,7 +2877,7 @@ function halTable(){
 }
 // 배치 2·3: the same table turned on its side — 세부할일 as rows, time running left to right
 function halTableT(subs){
-  const rows = halRows(), two = new Set(subs.map(s => s.cat)).size > 1, c0 = two ? 3 : 2, dmon = st.view==='month' && !rows[0].range, top = dmon ? 2 : 1;
+  const rows = hRows(), two = new Set(subs.map(s => s.cat)).size > 1, c0 = two ? 3 : 2, dmon = st.view==='month' && !rows[0].range, top = dmon ? 2 : 1;
   const cw = 'minmax(max-content,1fr)';   // columns grow to the words, never cut them
   let h = `<div class="hh corner" style="grid-row:1/${top+1};grid-column:1/${c0}"></div>`;
   if (dmon) monthGrid(st.y, st.m).forEach((w,wi) => { const idx = rows.map((r,i) => r.wi===wi ? i : -1).filter(i => i>=0); if (!idx.length) return;
@@ -2876,7 +2898,7 @@ function halList(){
   const subs = visSubs(); if (!subs.length) return halTable();
   const one = subs.length===1, sid1 = one ? subs[0].id : '';
   let blocks;
-  if (st.view==='week') blocks = halRows().map(r => ({key:r.key, a:r.a, b:r.b, lab:`${pIso(r.key).getDate()} ${DOW[dowOf(pIso(r.key))]}`, td:r.td}));
+  if (st.view==='week') blocks = hRows().map(r => ({key:r.key, a:r.a, b:r.b, lab:`${pIso(r.key).getDate()} ${DOW[dowOf(pIso(r.key))]}`, td:r.td}));
   else if (st.view==='month') blocks = monthGrid(st.y, st.m).map((w,wi) => ({key:'w:'+iso(w[0]), a:iso(w[0]), b:iso(w[6]), lab:`week ${wi+1}`, act:`data-act="halWeek" data-w="${iso(w[0])}"`, td:iso(w[0])===iso(mondayOf(today))}));
   else blocks = Array.from({length:12}, (_,m) => ({key:mk(st.y,m), a:mk(st.y,m)+'-01', b:iso(new Date(st.y,m+1,0)), lab:`${m+1}월`, act:`data-act="halMonth" data-m="${m}"`, td:st.y===today.getFullYear() && m===today.getMonth()}));
   const tagS = sid => one ? '' : `<span class="tag">${esc(subById(sid).name)}</span>`;
@@ -3050,6 +3072,8 @@ function settingsHTML(){
     <div class="shead"><h4>설정</h4><div class="stabs" role="tablist">${[['all','전체'],['plan','캘린더'],['hal','목표']].map(([v,t]) => `<button role="tab" aria-selected="${stab===v}" class="${stab===v?'on':''}" data-act="setTab" data-v="${v}">${t}</button>`).join('')}</div><button class="btn dark" data-act="setClose">완료</button></div>
     <div class="sgp"${stab!=='all'?' hidden':''}>
     ${themeHTML()}
+    <div class="sec"><div class="sh">넘기기</div><div class="sd">이전·다음 달(주·일·해)로 가는 방향이에요. 플래너와 목표에 모두 적용돼요.<br>가로로: 옆으로 끌면 한 장씩 넘어가요. · 세로로: 위아래로 끌면 앞뒤 장이 두루마리처럼 이어져 내려와요(목표는 로드맵 상자 안에서).</div>
+      <div class="hfrow">${[['x','가로로'],['y','세로로']].map(([v,l]) => `<button class="hft${(S.set.nav==='y' ? 'y' : 'x')===v?' on':''}" data-act="setv" data-k="nav" data-v="${v}">${l}</button>`).join('')}</div></div>
     <div class="sec"><div class="sh">사용법</div><div class="bakrow"><button class="btn" data-act="guide">사용법 다시 보기</button></div></div>
     <div class="sec"><div class="sh">글씨체</div>
       ${(() => { const row = ([k,name,en,stack], del) => `<button class="vopt${cur===k?' on':''}" data-act="setv" data-k="font" data-v="${k}"><span style="font-family:${esc(stack)}">${esc(name)} 2026 할일</span><small>${esc(en)}</small>${del && k.startsWith('u_')?`<span class="fdel" data-act="fontDel" data-v="${k}" title="이 글씨체 삭제" aria-label="삭제">✕</span>`:''}</button>`;
@@ -3219,11 +3243,83 @@ function quickAdd(input){
 
 /* ---------- render ---------- */
 const app = document.getElementById('app');
+// 설정 → 넘기기: 가로로 (a sideways drag turns the page) · 세로로 (the next and last pages lie below and above, scrolled into view)
+const vMode = () => S.set.nav==='y';
+const vOn = () => vMode() && !st.hal;
+const vSnap = () => ({y:st.y, m:st.m, wk:st.wk, sel:st.sel});
+const vStep = off => { if (st.view==='years') st.y += 5 * off; else step(off); };   // 연도별 shows five years at a time
+const vKey = () => st.view==='day' ? iso(addDays(st.wk, st.sel)) : st.view==='week' ? iso(st.wk) : st.view==='month' ? mk(st.y, st.m) : String(st.y);
+const vName = () => st.view==='day' ? `${st.m+1}.${addDays(st.wk, st.sel).getDate()} ${DOW_K[st.sel]}` : st.view==='week' ? `${st.y}.${st.m+1} week ${weekIndex()+1}` : st.view==='month' ? `${st.y}.${st.m+1}` : st.view==='years' ? `${st.y}–${st.y+4}` : `${st.y}`;
+// the pages: this one first in the page (so everything that looks for "the" calendar finds it), shown between the one before and after
+function vPages(){
+  const s0 = vSnap(), fill = !st.portrait && st.view!=='month' ? ' fill' : '', out = [];
+  [0, -1, 1].forEach(off => { Object.assign(st, s0); if (off) vStep(off);
+    out.push(`<section class="vpg${fill}" data-off="${off}" data-key="${vKey()}" data-name="${esc(vName())}" style="order:${off}">${body()}</section>`); });
+  Object.assign(st, s0); return out.join('');
+}
+const pgHTML = () => vOn() ? vPages() : body();
+let vBusy = false, vRaf = 0;
+// after drawing: the page in view stays exactly where it was (or this page's top at the top of the screen)
+function vAnchor(){ if (!vOn()) return; const m = app.querySelector('main'); if (!m) return;
+  m.style.setProperty('--vph', m.clientHeight + 'px');
+  const a = st.vAt; st.vAt = null;
+  const pg = (a && m.querySelector(`.vpg[data-key="${a.key}"]`)) || m.querySelector('.vpg[data-off="0"]'); if (!pg) return;
+  vBusy = true; m.scrollTop += pg.getBoundingClientRect().top - m.getBoundingClientRect().top - (a ? a.dy : 0);
+  requestAnimationFrame(() => requestAnimationFrame(() => { vBusy = false; })); }
+// scrolled so far that the page before / after fills the middle of the screen: that page becomes this one, and new neighbours are added
+function vScroll(m){
+  if (!vOn() || vBusy || st.ed || st.qp || drag) return;
+  const mr = m.getBoundingClientRect(), mid = mr.top + m.clientHeight / 2;
+  const p = [...m.querySelectorAll(':scope > #pg > .vpg')].find(p => { const r = p.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
+  if (!p || p.dataset.off==='0') return;
+  st.vAt = {key:p.dataset.key, dy:p.getBoundingClientRect().top - mr.top}; vStep(+p.dataset.off); vRedraw(+p.dataset.off);
+}
+// the page scrolled into becomes this one: the far page goes, and only the one new page beyond it is drawn
+function vShift(off){
+  const pg = app.querySelector('#pg'), ps = [...pg.querySelectorAll(':scope > .vpg')], by = o => ps.find(p => +p.dataset.off===o);
+  const nc = by(off), oc = by(0), far = by(-off); if (Math.abs(off)!==1 || !nc || !oc || !far || ps.length!==3) return null;
+  pg.removeChild(far);
+  oc.dataset.off = -off; oc.style.order = -off; nc.dataset.off = 0; nc.style.order = 0; pg.prepend(nc);   // this page first in the page
+  const s0 = vSnap(); vStep(off); const sec = document.createElement('section');
+  sec.className = oc.className; sec.dataset.off = off; sec.dataset.key = vKey(); sec.dataset.name = vName(); sec.style.order = off; sec.innerHTML = body();
+  Object.assign(st, s0); pg.append(sec); return sec;
+}
+function vRedraw(off){ MEMO = new Map(); try {
+  const h = app.querySelector('header'); if (h) h.outerHTML = header();
+  const sec = off ? vShift(off) : null;
+  if (sec){ LR = sec; try { layout0(); } finally { LR = null; } vAnchor(); fitTitle(); return; }
+  app.querySelector('#pg').innerHTML = pgHTML(); layout(); vAnchor(); fitTitle(); fitBoxes(); spanJoin(); } finally { MEMO = null; } }
+// 목표: the same inside the roadmap box — the rows of the period before and after run on above and below
+function hRows(){
+  if (!vMode()) return halRows0();
+  const s0 = vSnap(), seen = new Set(), out = [];
+  [-2, -1, 0, 1, 2].forEach(off => { Object.assign(st, s0); if (off) vStep(off); let first = true;
+    halRows0().forEach(r => { if (seen.has(r.rk)) return; seen.add(r.rk);
+      const lab = first && !r.range ? r.lab.replace(/<b>\d+<\/b>/, `<b>${md(r.a)}</b>`) : first && st.view==='year' ? `<b>${r.a.slice(0,4)}.${+r.a.slice(5,7)}월</b>` : r.range && st.view==='month' ? `<b>${md(r.a)}</b><span>${r.lab.replace(/<[^>]+>/g, '')}</span>` : r.lab;
+      out.push({...r, lab, po:off, blk:r.blk || first}); first = false; }); });
+  Object.assign(st, s0); return out;
+}
+function hAnchor(){ if (!vMode() || !st.hal) return; const t = app.querySelector('.htable'), m = app.querySelector('main'); if (!t || !m) return;
+  t.classList.add('vroll'); t.style.height = Math.max(260, m.getBoundingClientRect().bottom - t.getBoundingClientRect().top - 6) + 'px';
+  const a = st.vAt, hd = t.querySelector('.hh.subh')?.offsetHeight || 32; st.vAt = null;
+  const r = (a && t.querySelector(`.hlab[data-rk="${a.key}"]`)) || t.querySelector('.hlab[data-po="0"]'); if (!r) return;
+  vBusy = true; t.scrollTop += r.getBoundingClientRect().top - t.getBoundingClientRect().top - (a ? a.dy : hd);
+  requestAnimationFrame(() => requestAnimationFrame(() => { vBusy = false; })); }
+function hScroll(t){
+  if (!vMode() || !st.hal || vBusy || st.ed || st.qp || drag) return;
+  const tr = t.getBoundingClientRect(), mid = tr.top + t.clientHeight / 2;
+  const r = [...t.querySelectorAll('.hlab[data-po]')].find(r => { const b = r.getBoundingClientRect(); return b.top <= mid && b.bottom > mid; });
+  if (!r || r.dataset.po==='0') return;
+  st.vAt = {key:r.dataset.rk, dy:r.getBoundingClientRect().top - tr.top}; vStep(Math.sign(+r.dataset.po));
+  MEMO = new Map(); try { const h = app.querySelector('header'); if (h) h.outerHTML = header(); t.innerHTML = halTable(); hAnchor(); fitTitle(); } finally { MEMO = null; }
+}
+document.addEventListener('scroll', e => { const t = e.target; if (!t || t.nodeType!==1 || vRaf) return;
+  if (t.tagName==='MAIN' || t.classList.contains('htable')) vRaf = requestAnimationFrame(() => { vRaf = 0; if (t.tagName==='MAIN') vScroll(t); else hScroll(t); }); }, true);
 const body = () => st.hal ? halView() : st.view==='year' || st.view==='years' ? yearView() : st.view==='month' ? monthView() : weekView();
 function refreshBehind(){
   const m = app.querySelector('main'), top = m.scrollTop, ht = app.querySelector('.htable'), hs = ht && [ht.scrollTop, ht.scrollLeft];
-  app.querySelector('#pg').innerHTML = body(); layout(); m.scrollTop = top;
-  const nt = app.querySelector('.htable'); if (nt && hs){ nt.scrollTop = hs[0]; nt.scrollLeft = hs[1]; }
+  app.querySelector('#pg').innerHTML = pgHTML(); layout(); m.scrollTop = top;
+  const nt = app.querySelector('.htable'); if (nt && hs){ if (vMode() && st.hal){ nt.classList.add('vroll'); nt.style.height = ht.style.height; } nt.scrollTop = hs[0]; nt.scrollLeft = hs[1]; }
 }
 function render(){ if (MEMO) return render0(); MEMO = new Map(); try { return render0(); } finally { MEMO = null; } }
 function render0(){
@@ -3240,7 +3336,7 @@ function render0(){
   const full = !st.hal && st.view==='month' && growRows();
   const pager = false;   // up / down drags scroll the page; months change with the arrows
   const q = st.portrait && !st.hal && (st.view==='week' || st.view==='day') && S.set.ver===3;
-  app.innerHTML = header() + `<main class="${pager && !full?'pager':''}${q?' qpad':''}${st.hal || full?' scroll':''}"><div id="pg"${st.slide?` class="slide-${st.slide}"`:''}>${body()}</div></main>` + edHTML() + settingsHTML() + (st.qp?.inBox ? '' : qpHTML()) + boxHTML(boxWas) + mvHTML();
+  app.innerHTML = header() + `<main class="${pager && !full?'pager':''}${q?' qpad':''}${st.hal || full?' scroll':''}${vOn()?' vroll':''}"><div id="pg"${st.slide && !vOn()?` class="slide-${st.slide}"`:''}>${pgHTML()}</div></main>` + edHTML() + settingsHTML() + (st.qp?.inBox ? '' : qpHTML()) + boxHTML(boxWas) + mvHTML();
   st.slide = null; st.dslide = null; st.dirty = false;
   const rl = app.querySelector('.hroad'), rt = rl?.querySelector('.rltd'); if (rt) rl.scrollTop = rt.offsetTop - rl.offsetTop - 6;
   if (oldSet){ const s = app.querySelector('#set'); if (s) s.scrollTop = setTop; }
@@ -3444,7 +3540,7 @@ function barHTML(q, ed){
   else if (!wk && !box) row += `<button class="qc rep${q.rep?' on':''}" data-q="rep" title="요일마다 반복">반복</button>`;
   const cl = cat && cat.id!=='base' ? `${cat.color?`<i class="dot" style="background:${cat.color}"></i>`:''}${esc(cat.name)}${sub && sub.cat===cat.id ? ` › ${esc(sub.name)}` : ''}` : '분류';
   row += q.lock ? `<span class="qc catc still">${cl}</span>` : `<button class="qc catc${q.pop==='cat'?' open':''}${cat && cat.id!=='base'?' set':''}" id="rcat" data-q="catopen">${cl}</button>`;
-  row += `<button class="qc${q.memo?' set':''}${q.pop==='memo'?' open':''}" data-q="memoopen">메모${q.memo ? ' •' : ''}</button>`;
+  row += `<button class="qc${q.memo || q.memoD?' set':''}${q.pop==='memo'?' open':''}" data-q="memoopen">메모${q.memo || q.memoD ? ' •' : ''}</button>`;
   if (canStar) row += `<button class="qc star${q.star?' on':''}" data-q="star" title="중요한 것 · 주간목표에도 나와요">★ 중요</button>`;
   if (!ed && !box) row += `<button class="qc qx" data-q="cancel" aria-label="닫기">✕</button>`;
   let cards = '';
@@ -3460,7 +3556,7 @@ function barHTML(q, ed){
       + (q.rep ? `<div class="qdw7" id="rdows">${DOW_K.map((x,i) => `<button class="${q.dows.includes(i)?'on':''}" data-q="dw" data-i="${i}">${x}</button>`).join('')}</div>` : '')
       + `${qcalHTML(q)}</div>`; cards = cards.replace(/<div class="qcard">(?=<div class="qrseg">)/, '<div class="qcard qdate">'); }
   if (q.pop==='time') cards += `<div class="qcard"><span class="qcl">시간</span><div class="qtrow"><input type="time" id="qtime" value="${tmA(q.time)}" aria-label="시작 시간"><span class="tmsep">~</span><input type="time" id="qtend" value="${tmB(q.time)}" aria-label="끝 시간"><span class="sp"></span><button class="qc" data-q="timeclr">시간 없음</button><button class="qc on" data-q="timeok">완료</button></div></div>`;
-  if (q.pop==='memo') cards += `<div class="qcard"><span class="qcl">메모</span><textarea id="qmemo" rows="3" placeholder="짧게 적어 두기 · 목록에서 ≡ 를 누르면 펼쳐져요">${esc(q.memo||'')}</textarea><div class="qtrow end"><button class="qc on" data-q="memook">완료</button></div></div>`;
+  if (q.pop==='memo') cards += `<div class="qcard"><span class="qcl">메모</span>${q.mS ? `<div class="qrseg qmseg">${[['day','이날만'],['all','전체']].map(([v, l]) => `<button class="qc${q.mS===v?' on':''}" data-q="mscope" data-v="${v}">${l}</button>`).join('')}</div>` : ''}<textarea id="qmemo" rows="3" placeholder="${q.mS==='day' ? '이날에만 붙는 메모' : q.mS ? '반복 전체에 붙는 메모' : '짧게 적어 두기 · 목록에서 ≡ 를 누르면 펼쳐져요'}">${esc((q.mS==='day' ? q.memoD : q.memo)||'')}</textarea><div class="qtrow end"><button class="qc on" data-q="memook">완료</button></div></div>`;
   const UN = {day:'이날', week:'이번 주', month:'이번 달', year:'그해'}[q.fromRange || 'day'];   // the stretch it was opened from: a day · a week · a month · a year
   const scopes = [['only', UN + '만'], ['from', UN + '부터'], ['all', '전체']];
   const foot = !ed ? '' : q.saveAsk ? `<div class="foot ask"><div class="askq">어디까지 바꿀까요?</div><div class="seg delseg">${scopes.map(([v,l]) => `<button type="button" class="${q.scopePick===v?'on':''}" data-act="scopePick" data-v="${v}">${l}</button>`).join('')}</div><span class="sp"></span><button class="btn" data-act="scopeNo">취소</button><button class="btn dark" data-act="scopeGo">저장</button></div>`
@@ -3517,8 +3613,9 @@ function barAct(q, d){
     case 'timeopen': q.pop = q.pop==='time' ? null : 'time'; q.cal = false; return true;
     case 'timeok': { q.time = tmJoin(); q.pop = null; return true; }
     case 'timeclr': q.time = ''; return true;   // (the calendar stays open)
-    case 'memoopen': { const v = app.querySelector('#qmemo'); if (v) q.memo = v.value.trim(); q.pop = q.pop==='memo' ? null : 'memo'; q.cal = false; return true; }
-    case 'memook': { const v = app.querySelector('#qmemo'); if (v) q.memo = v.value.trim(); q.pop = null; return true; }
+    case 'mscope': { const v = app.querySelector('#qmemo'); if (v) setMemo(q, v.value.trim()); q.mS = d.v; return true; }
+    case 'memoopen': { const v = app.querySelector('#qmemo'); if (v) setMemo(q, v.value.trim()); q.pop = q.pop==='memo' ? null : 'memo'; q.cal = false; return true; }
+    case 'memook': { const v = app.querySelector('#qmemo'); if (v) setMemo(q, v.value.trim()); q.pop = null; return true; }
     case 'yearly': q.yearly = true; q.rep = false; q.date = q.start || q.date || TODAY; q.dend = ''; q.pop = null; return true;
   }
   return false;
@@ -3670,11 +3767,14 @@ function openEditor(ref){
   if (e.day && (e.src==='ms' || e.src==='rdef')){ const o = e.src==='ms' ? msById(e.id) : rById(e.id); e.text = txtOn(o, e.day); e.type = evOn(o, e.day) ? 'event' : 'todo'; }
   const so = e.src==='rdef' ? rById(e.id) : e.src==='ms' ? msById(e.id) : e.src==='stack' ? L('stack','all').find(x => x.id===e.id) : e.src==='box' ? boxFind(e.id)?.o
     : e.src==='weeks' ? L('weeks', e.key).find(x => x.id===e.id) : L('days', e.key).find(x => x.id===e.id);
-  e.time = so?.time || ''; e.memo = so?.memo || ''; e.yearly = !!so?.yearly; e.monthly = !!so?.monthly;
+  e.time = so?.time || ''; e.memo = so?.memo || '';
+  if (e.day && (e.src==='ms' || e.src==='rdef')){ e.memoD = so?.ov?.[e.day]?.memo || ''; e.mS = e.memoD ? 'day' : 'all'; }   // 반복 opened from a day: 메모 for 이날만 or 전체
+  e.memoD0 = e.memoD; e.yearly = !!so?.yearly; e.monthly = !!so?.monthly;
   e.ctx = st.hal ? (st.view==='week' ? 'day' : st.view==='month' ? 'week' : 'month') : (st.view==='week' ? 'week' : 'day');
   e.text0 = e.text; e.type0 = e.type; e.dows0 = [...(e.dows || [])]; e.start0 = e.start; e.end0 = e.end; e.noEnd0 = e.noEnd; e.star0 = !!e.star; e.cat0 = e.cat; e.sub0 = e.sub; e.time0 = e.time; e.memo0 = e.memo;   // what was shown: only what the user changes is written back
   st.ed = e; render();
 }
+const setMemo = (q, v) => { if (q.mS==='day') q.memoD = v; else q.memo = v; };
 function readEd(){ const e = st.ed; if (!e) return; const v = id => app.querySelector('#'+id);
   if (v('etext')) e.text = v('etext').value; if (v('eemo')) e.emoji = clip(v('eemo').value.trim(), 1); }
 function redrawEd(){ readEd(); st.ed.noanim = true; const ov = app.querySelector('.edov'); if (ov) ov.outerHTML = edHTML(); placeEdCal(); }
@@ -3763,7 +3863,7 @@ function saveScoped(e, text, t){
       if (added.includes(w) && !was){ if (!o.dows.includes(w)) (o.extra ||= {})[k] = true; delete skip[`${k}|${o.id}`]; now = true; }   // a weekday added for this stretch
       if (!now) continue;
       const cur = o.ov?.[k] || {}, nt = tc ? text : (cur.text ?? o.text), ne = ec ? ev : ('ev' in cur ? cur.ev : !!o.ev);
-      const v = {}; if (nt!==o.text) v.text = nt; if (ne!==!!o.ev) v.ev = ne;
+      const v = {}; if (nt!==o.text) v.text = nt; if (ne!==!!o.ev) v.ev = ne; if (cur.memo) v.memo = cur.memo;
       if (Object.keys(v).length) (o.ov ||= {})[k] = v; else if (o.ov) delete o.ov[k];
     }
     save(); st.ed = null; render(); return;
@@ -3778,7 +3878,7 @@ function saveScoped(e, text, t){
   const n = [...S.ms, ...S.routines].find(x => !before.has(x.id)), nd = n && S.ms.includes(n) ? (S.sdone ||= {}) : (S.rdone ||= {});
   if (n && !isMs && S.routines.includes(n)) n.grp = o.grp || o.id;
   days.forEach(k => { skip[`${k}|${o.id}`] = true; if (n && (isMs ? sDone(k, o.id) : dn[`${k}|${o.id}`])) nd[`${k}|${n.id}`] = true; delete dn[`${k}|${o.id}`]; if (S.sundone) delete S.sundone[`${k}|${o.id}`];
-    if (n){ const nt = tc ? baseT : txtOn(o, k), ne = ec ? baseE : evOn(o, k), v = {}; if (nt!==n.text) v.text = nt; if (ne!==!!n.ev) v.ev = ne; if (Object.keys(v).length) (n.ov ||= {})[k] = v; }
+    if (n){ const nt = tc ? baseT : txtOn(o, k), ne = ec ? baseE : evOn(o, k), v = {}; if (nt!==n.text) v.text = nt; if (ne!==!!n.ev) v.ev = ne; if (o.ov?.[k]?.memo) v.memo = o.ov[k].memo; if (Object.keys(v).length) (n.ov ||= {})[k] = v; }
     if (o.ov) delete o.ov[k]; });
   save(); st.ed = null; render();
 }
@@ -3820,6 +3920,9 @@ function saveEd(){
     if (e.rep){ o.dows = [...e.dows].sort(); if (t==='event') o.ev = true; else delete o.ev; } else { delete o.dows; delete o.ev; }
   }
   else if (e.rep){
+    if (e.mS && (e.memoD || '')!==(e.memoD0 || '')){ const o = e.src==='ms' ? msById(e.id) : rById(e.id);   // 이날만 메모: kept on that day
+      if (o){ const v = (o.ov ||= {})[e.day] ||= {}; if (e.memoD.trim()) v.memo = e.memoD.trim(); else { delete v.memo; if (!Object.keys(v).length) delete o.ov[e.day]; } }
+      e.memoD0 = e.memoD; }
     if (e.saveAsk){ e.scope = e.scopePick || 'all'; e.scoped = true; e.saveAsk = false; }   // Enter while "어디까지" is open = its 저장
     if (e.day && !e.scoped && (e.src==='rdef' || e.src==='ms')){
       const sameD = [...e.dows].sort().join()===[...(e.dows0 || [])].sort().join();
@@ -3997,7 +4100,7 @@ document.addEventListener('click', e => {
   const inSet = t.closest('#set'); if (inSet){ const a = t.closest('[data-act]'); if (a && inSet.contains(a)) setAct(a); return; } // stop at the sheet: the backdrop behind it means "close"
   const inEd = t.closest('#ed, #edcal'); if (inEd){ const a = t.closest('[data-act], [data-q]'); if (a && inEd.contains(a)) edAct(a); return; }
   if (t.classList.contains('ov')){ if (t.dataset.act==='setClose') st.setOpen = false;
-    else { readEd(); const e2 = st.ed; if (e2 && e2.text0!==undefined && ((e2.text || '')!==(e2.text0 || '') || (e2.memo || '')!==(e2.memo0 || ''))){ nudge('#ed'); return; } st.ed = null; }   // changed something: keep it (취소 / Esc to leave)
+    else { readEd(); const e2 = st.ed; if (e2 && e2.text0!==undefined && ((e2.text || '')!==(e2.text0 || '') || (e2.memo || '')!==(e2.memo0 || '') || (e2.memoD || '')!==(e2.memoD0 || ''))){ nudge('#ed'); return; } st.ed = null; }   // changed something: keep it (취소 / Esc to leave)
     render(); return; }
   if (st.qp){ const b = t.closest('#qpop [data-q]'); if (b){ qpAct(b); return; } if (t.closest('#qpop')) return;
     if (app.querySelector('#qin')?.value.trim() || st.qp.memo){ nudge('#qpop'); return; }   // something typed: the bar stays (✕ / Esc to leave)
@@ -4018,7 +4121,7 @@ document.addEventListener('click', e => {
   const ds = a.dataset;
   if (st.hidOpen && ds.act!=='showHid' && ds.act!=='unhide') st.hidOpen = false;   // any other button folds the 숨김 list away
   switch (ds.act){
-    case 'prev': case 'next': { const d = ds.act==='next' ? 1 : -1; step(d); if (st.view==='day') st.dslide = d>0 ? 'left' : 'right'; else if (st.portrait) st.slide = st.view==='week' ? (d>0?'left':'right') : (d>0?'up':'down'); break; }
+    case 'prev': case 'next': { const d = ds.act==='next' ? 1 : -1; st.vJump = true; if (st.view==='years' && vMode()) st.y += 4 * d; step(d); if (st.view==='day') st.dslide = d>0 ? 'left' : 'right'; else if (st.portrait) st.slide = st.view==='week' ? (d>0?'left':'right') : (d>0?'up':'down'); break; }
     case 'view': {
       if (ds.v===st.view){ st.y = today.getFullYear(); st.m = today.getMonth(); st.wk = mondayOf(today); st.sel = dowOf(today); st.anim = 'in'; break; }   // again → this year / month / week
       if (!st.hal){
@@ -4026,7 +4129,7 @@ document.addEventListener('click', e => {
         if (ds.v==='month' && st.view==='week'){ st.view = 'month'; st.anim = 'fold'; break; } }
       st.view = ds.v; st.anim = 'in'; if ((ds.v==='week' || ds.v==='day') && iso(st.wk)===iso(mondayOf(today))) st.sel = dowOf(today); break; }
     case 'hal': if (st.hal){ st.view = 'month'; st.y = today.getFullYear(); st.m = today.getMonth(); st.wk = mondayOf(today); st.sel = dowOf(today); } else { st.hal = true; if (st.view==='day') st.view = 'week'; } st.anim = 'in'; st.padd = null; break;   // 할일 again → 월
-    case 'today': if (st.view==='years') st.view = 'year';   // 할일 페이지 → 캘린더 (the same 연 · 월 · 주) · on the 캘린더 already → this month
+    case 'today': st.vJump = true; if (st.view==='years') st.view = 'year';   // 할일 페이지 → 캘린더 (the same 연 · 월 · 주) · on the 캘린더 already → this month
       if (st.hal){ st.hal = false; st.anim = 'in'; break; }
       st.view = 'month'; st.y = today.getFullYear(); st.m = today.getMonth(); st.wk = mondayOf(today); st.sel = dowOf(today); st.pm = 'cal'; st.anim = 'in'; break;
     case 'menu': st.menuOpen = !st.menuOpen; break;
@@ -4114,7 +4217,7 @@ document.addEventListener('pointerdown', e => { if (e.target.closest('.qchips bu
 document.addEventListener('change', e => { if (e.target.id==='qend' && st.qp) st.qp.end = e.target.value; });
 document.addEventListener('input', e => { const id = e.target.id; if (id!=='qmemo' && id!=='qtime' && id!=='qtend') return;   // 메모 · 시간 as they are typed
   if (id!=='qmemo'){ const b = e.target.closest('.qsb'), v = e.target.value; if (b){ b.classList.toggle('em', !v); b.querySelector('.qtv').textContent = v ? ampm(v) : '-- 00:00'; } }
-  const q = st.ed || st.qp; if (!q) return; if (id==='qmemo') q.memo = e.target.value; else q.time = tmJoin(); });
+  const q = st.ed || st.qp; if (!q) return; if (id==='qmemo') setMemo(q, e.target.value); else q.time = tmJoin(); });
 // a mouse click on a time block opens the time list (on phones the tap opens the phone's own picker)
 document.addEventListener('click', e => { const i = e.target.closest?.('.qsb.t input'); if (i && !coarse){ try { i.showPicker(); } catch(err) {} } });
 document.addEventListener('input', e => { if (e.target.id==='fontin') fontSearch(e.target.value); });   // 글씨체 찾기: the candidates as it is typed
@@ -4737,7 +4840,7 @@ document.addEventListener('touchend', e => {
   if (drag || chipDrag?.on || Date.now() - noClick < 400 || Date.now() - (st.noClick || 0) < 400 || el.closest?.('input, .qbar, .hrow')) return;
   const vert = Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx)*1.3, horiz = Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)*1.3;
   if (false && vert) return;
-  if (!horiz || !el.closest?.('main') || el.closest?.('#ttsc, #ttarea')) return;   // inside the time table a sideways drag is painting, never another day
+  if (vMode() || !horiz || !el.closest?.('main') || el.closest?.('#ttsc, #ttarea')) return;   // 세로로: pages come by scrolling, not by sideways drags   // inside the time table a sideways drag is painting, never another day
   for (let n = el; n && n.tagName!=='MAIN'; n = n.parentElement){ if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return; }   // a strip that scrolls sideways keeps its own swipe
   stepPage(dx<0 ? 1 : -1, 'x');
 });
@@ -4836,8 +4939,13 @@ document.addEventListener('gesturechange', e => e.preventDefault());
 addEventListener('resize', () => { if (Z.s > 1.01){ layout(); applyZoom(); } });
 { const r0 = render, d0 = drawQp, e0 = redrawEd;
   render = function(){ ttKeep(); const k = Z.s > 1.01;
+    if (!st.vAt && !st.vJump){ const m = app.querySelector('main'), mt = m?.getBoundingClientRect().top;   // 세로로: an ordinary redraw keeps what's on screen where it is
+      if (vOn()){ const p = m?.querySelector('.vpg[data-off="0"]'); if (p) st.vAt = {key:p.dataset.key, dy:p.getBoundingClientRect().top - mt}; }
+      else if (vMode() && st.hal){ const t = app.querySelector('.htable.vroll'), tt = t?.getBoundingClientRect().top, r = t && [...t.querySelectorAll('.hlab[data-po]')].find(r => r.getBoundingClientRect().bottom > tt + 30);
+        if (r) st.vAt = {key:r.dataset.rk, dy:r.getBoundingClientRect().top - tt}; } }
+    st.vJump = false;
     if (k){ st.slide = null; st.dslide = null; }   // no sliding while zoomed in
-    const v = r0.apply(this, arguments); fitTitle(); fitBoxes(); spanJoin(); ttPlace(); if (k){ app.querySelector('main')?.classList.add('zm'); applyZoom(); } else zchip.hidden = true; fitSheet(); fitZoom(); return v; };
+    const v = r0.apply(this, arguments); fitTitle(); fitBoxes(); spanJoin(); vAnchor(); hAnchor(); ttPlace(); if (k){ app.querySelector('main')?.classList.add('zm'); applyZoom(); } else zchip.hidden = true; fitSheet(); fitZoom(); return v; };
   drawQp = function(){ const v = d0.apply(this, arguments); zchip.hidden = Z.s <= 1.01 || !!(st.ed || st.qp || st.setOpen); fitSheet(); fitZoom(); return v; };
   redrawEd = function(){ const v = e0.apply(this, arguments); fitSheet(); fitZoom(); return v; }; }
 addEventListener('resize', () => { fitSheet(); fitTitle(); });
@@ -4942,7 +5050,7 @@ document.addEventListener('click', () => setTimeout(checkNewDay, 0), true);
     if (!days.length || days.length > 31) return;
     const o = S.ms.find(o => o!==n && o.sub===n.sub && msStart(o) <= n.start && o.due >= n.due && days.every(k => S.sskip?.[`${k}|${o.id}`] && o.dows.includes(dowOf(pIso(k)))));
     if (!o) return;
-    days.forEach(k => { delete S.sskip[`${k}|${o.id}`]; const v = {}; if (n.text!==o.text) v.text = n.text; if (!!n.ev!==!!o.ev) v.ev = !!n.ev; if (Object.keys(v).length) (o.ov ||= {})[k] = v;
+    days.forEach(k => { delete S.sskip[`${k}|${o.id}`]; const v = {}; if (n.text!==o.text) v.text = n.text; if (!!n.ev!==!!o.ev) v.ev = !!n.ev; const m0 = n.ov?.[k]?.memo || o.ov?.[k]?.memo; if (m0) v.memo = m0; if (Object.keys(v).length) (o.ov ||= {})[k] = v;
       if (S.sdone?.[`${k}|${n.id}`] || n.done){ if (o.done) delete S.sundone?.[`${k}|${o.id}`]; else S.sdone[`${k}|${o.id}`] = true; } delete S.sdone?.[`${k}|${n.id}`]; });
     S.ms = S.ms.filter(x => x!==n); moved = true; });
   if (moved) save(); })();
