@@ -2,7 +2,7 @@
 // · The app's own files: the newest from the network when online, the saved copy when offline.
 // · Fonts: the saved copy first (they never change).
 // · The planner's data is NOT here — it lives in the browser's storage, so a new version never touches it.
-// Change VERSION whenever this file or the CORE list changes; the app then offers "새로고침".
+// Change VERSION whenever this file or the CORE list changes (or the app's own files do); the app then offers "새로고침".
 const VERSION = 'v12';
 const CACHE = 'bw-planner-' + VERSION;
 const CORE = ['./', './index.html', './manifest.json', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
