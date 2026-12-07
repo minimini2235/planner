@@ -619,6 +619,19 @@ main{flex:1;min-height:0;position:relative}
 #app#app .board .it.it.spbar{height:1.35em;min-height:0;line-height:1.35em;overflow:hidden;align-items:center}
 .board .it.spbar .tx{line-height:1.35em}
 .spgap{flex:none}
+/* 기간 막대 한 줄: each week's pieces lie under one bar drawn from the first day to the last (no joins, so no lines between days); the name runs along it */
+#app#app#app .board .it.it.spbar.sj{background:transparent!important;overflow:visible}
+#app#app#app .board .it.it.spbar.sj>.itx{overflow:visible}
+/* 설정 → 완료·못함 접기: a finished (or 못함) row folds into one line of its 목표 colour (grey without one); a tap opens it again */
+#app#app#app.fold .board .it.it.fdd:not(.spbar){position:relative;height:4px;min-height:0;padding-top:0;padding-bottom:0;margin-top:3px;margin-bottom:3px;overflow:visible;border-radius:2px;background:color-mix(in srgb,var(--ink) 26%,var(--paper));cursor:pointer}
+#app#app#app#app.fold.hl-hc .board .it.it.k-hg.fdd:not(.spbar){background:color-mix(in srgb,var(--hcs) 80%,var(--paper))}
+#app#app#app.fold .board .it.it.fdd:not(.spbar)>*{visibility:hidden}
+#app#app#app.fold .board .it.it.fdd:not(.spbar)::after{content:'';position:absolute;left:0;right:0;top:-5px;bottom:-5px}
+#app#app#app.fold .board .it.it.fdd.fdg:not(.spbar){overflow:hidden;background:none}
+#app#app#app.fold .board .it.it.fdd.fdg:not(.spbar)>*{visibility:visible;animation:fdgo .3s ease forwards}
+@keyframes fdgo{to{opacity:0}}
+.pvfd{display:block;height:4px;border-radius:2px;margin:4px 0}
+.board .it.spbar>.spj{position:absolute;left:0;top:0;bottom:0;z-index:-1;border-radius:.6em;pointer-events:none}
 /* 기간 on one day at a time: its days under the words; hidden in the small month cells */
 .it .aux.span{letter-spacing:0;font-variant-numeric:tabular-nums}
 .board.month .cell .cb .it .aux.span{display:none}
@@ -1786,7 +1799,14 @@ main.zm #pg{will-change:transform}
 .fv1 .it.fail::after,.pvf1 .it.fail::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;border-radius:inherit;
   background:linear-gradient(to top right,transparent calc(50% - .8px),var(--ink) calc(50% - .8px),var(--ink) calc(50% + .8px),transparent calc(50% + .8px)),linear-gradient(to bottom right,transparent calc(50% - .8px),var(--ink) calc(50% - .8px),var(--ink) calc(50% + .8px),transparent calc(50% + .8px))}
 .fv1 .it.fail .ck,.pvf1 .it.fail .ck{color:color-mix(in srgb,var(--ink) 60%,var(--paper))}
-.pst.fail>button{background:linear-gradient(to top right,transparent calc(50% - .6px),var(--ink) calc(50% - .6px),var(--ink) calc(50% + .6px),transparent calc(50% + .6px)),linear-gradient(to bottom right,transparent calc(50% - .6px),var(--ink) calc(50% - .6px),var(--ink) calc(50% + .6px),transparent calc(50% + .6px)),var(--paper)}
+.pst.fail>button{background:linear-gradient(to top right,transparent calc(50% - .6px),var(--ink) calc(50% - .6px),var(--ink) calc(50% + .6px),transparent calc(50% + .6px)),linear-gradient(to bottom right,transparent calc(50% - .6px),var(--ink) calc(50% - .6px),var(--ink) calc(50% + .6px),transparent calc(50% + .6px)),var(--paper)!important;border-color:var(--ink)!important}
+/* a tap or hold on a checkbox (or anywhere on a row) never selects text, on phones and pads too */
+.it,.it *,.ck,.ck *,.pdot,.pst,.pst *,.rn,.rn *,button[data-act="tog"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ck,.pdot,.pst button,button[data-act="tog"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.it input,.it textarea,.it [contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* 못함 on the roadmap: the same X in the 할일 · 일정 · 마감 marks */
+.pm.fail>.pdot{background:linear-gradient(to top right,transparent calc(50% - .6px),var(--ink) calc(50% - .6px),var(--ink) calc(50% + .6px),transparent calc(50% + .6px)),linear-gradient(to bottom right,transparent calc(50% - .6px),var(--ink) calc(50% - .6px),var(--ink) calc(50% + .6px),transparent calc(50% + .6px)),var(--paper)!important;border-color:var(--ink)}
+.pm.fail>.pt{color:var(--sub)}
 .pvfail{display:flex;flex-direction:column;gap:4px}
 .pvf2 .it.fail::after{content:none!important}
 .pvfail .it{font-size:12px;align-items:center}
@@ -2126,11 +2146,12 @@ function setFail(ref, on){ if (!canFail(ref)) return; const [c, k, id] = ref.spl
   else if (c==='ss') put(S.sfail ||= {}, `${k}|${id}`);
   else if (c==='rt') put(S.rfail ||= {}, `${k}|${id}`);
   else { const [a, b] = k.split('~'), m = msById(id); if (m) repDays(m, a, b).forEach(d => put(S.sfail ||= {}, `${d}|${id}`)); } }
+const fdC = d => d && S.set.fold ? ' fdd' : '';   // 접기: a finished row (or a 요약 all done) folds into a line
 function itemRow(ref, kind, done, text, {tag='', drag=false, cls='', hc=null, src=null, time='', memo=''} = {}){
   const sb = sbOf(src), style = (hc ? hcStyle(hc) + ';' : '') + (sb ? sbStyle(src) : '');
   const stag = sb ? `<span class="stag">${esc(sb.name)}</span>` : '';
-  const fl = !done && failOf(ref);
-  return `<div class="it${cls?' '+cls:''}${hc?' k-hg':''}${sb?' k-sb':''}${done?' done':''}${fl?' fail':''}" data-ref="${ref}"${drag?' data-drag':''}${style?` style="${style}"`:''}>${mark(kind,done,fl?'fail':'')}<span class="itx"><span class="tx">${esc(text)}</span>${time?`<span class="tmt">${tmShow(time)}</span>`:''}${stag}${tag}${memo ? memoBtn(ref) : ''}</span></div>${memoBox(ref, memo)}`;
+  const fl = !done && failOf(ref), fd = S.set.fold && (done || fl) && st.peek!==ref;   // 접기: finished rows fold into a line
+  return `<div class="it${cls?' '+cls:''}${hc?' k-hg':''}${sb?' k-sb':''}${done?' done':''}${fl?' fail':''}${fd?' fdd':''}" data-ref="${ref}"${drag?' data-drag':''}${style?` style="${style}"`:''}>${mark(kind,done,fl?'fail':'')}<span class="itx"><span class="tx">${esc(text)}</span>${time?`<span class="tmt">${tmShow(time)}</span>`:''}${stag}${tag}${memo ? memoBtn(ref) : ''}</span></div>${memoBox(ref, memo)}`;
 }
 const tagOf = (cat, sub) => sub && subById(sub) ? `<span class="tag">${esc(subById(sub).name)}</span>`
   : cat && cat!=='base' && catById(cat) ? `<span class="tag">${esc(catById(cat).name)}</span>` : '';
@@ -2252,7 +2273,7 @@ function cellSum(k){
   userCats().forEach(c => { const l = all.filter(x => catOf(x.o)===c); if (!l.length) return;
     const hc = c.color ? hcStyle(c) : '';
     const all1 = l.every(x => x.done);
-    h += `<div class="it sum k-td${c.color?' k-hg':''}${all1?' done':''}" data-act="goDay" data-iso="${k}"${hc?` style="${hc}"`:''}>${mark('td', all1, 'def')}<span class="tx">${esc(c.name)}</span><span class="aux sumn">${l.filter(x => x.done).length}/${l.length}</span></div>`; });
+    h += `<div class="it sum k-td${c.color?' k-hg':''}${all1?' done' + fdC(1):''}" data-act="goDay" data-iso="${k}"${hc?` style="${hc}"`:''}>${mark('td', all1, 'def')}<span class="tx">${esc(c.name)}</span><span class="aux sumn">${l.filter(x => x.done).length}/${l.length}</span></div>`; });
   return `<div class="dlist">${h}${PLUS(`days|${k}`)}${repDots(k)}</div>`;
 }
 // 설정 → 캘린더에 반복: 표시 (0) · 가리기 — 월 달력은 점으로 (1) 또는 숨김 (2). 반복 일정은 늘 보여요
@@ -2269,7 +2290,7 @@ function cellHTML(k, lvl=0){
   if (S.set.sum===3) return cellSum(k);
   if (!lvl) return dayList(k).replace(/<\/div>$/, PLUS(`days|${k}`) + repDots(k) + '</div>');   // the same order as the week page
   const {ev, td, rts, due, steps} = dayData(k);
-  const sum = (kind, label, txt, dn=false) => `<div class="it sum${dn?' done':''}" data-act="goDay" data-iso="${k}">${mark(kind,dn,'def')}<span class="tx">${label} ${txt}</span></div>`;
+  const sum = (kind, label, txt, dn=false) => `<div class="it sum${dn?' done' + fdC(1):''}" data-act="goDay" data-iso="${k}">${mark(kind,dn,'def')}<span class="tx">${label} ${txt}</span></div>`;
   let h = lvl>=3 && ev.length>1 ? sum('ev','일정',ev.length, ev.every(i => i.done)) : ev.map(i => evRow(k,i)).join('');
   h += lvl>=1 && rts.length>1 ? sum('td','반복',`${rts.filter(x=>x.done).length}/${rts.length}`, rts.every(x => x.done)) : rts.map(x => rtRow(k,x)).join('');
   const n = due.length + td.length + steps.length, dn = due.filter(m=>m.done).length + td.filter(i=>i.done).length + steps.filter(x=>x.done).length;
@@ -2327,7 +2348,7 @@ function sizeCal(){ // tall screens: the month (and the unfolded week) fill the 
 
 }
 const layout = () => { if (MEMO) return layout0(); MEMO = new Map(); try { layout0(); } finally { MEMO = null; } };
-const layout0 = () => { if (!st.hal && (st.view==='month' || st.view==='week' || st.view==='day')){ sizeCal(); if (st.view==='month') fitCells(); } };
+const layout0 = () => { if (!st.hal && (st.view==='month' || st.view==='week' || st.view==='day')){ sizeCal(); if (st.view==='month') fitCells(); spanJoin(); } foldFx(); };
 const weekTitle = () => `${st.y}<span class="dim">·</span>${st.m+1}<span class="dim">·</span>week ${weekIndex()+1}`;
 function weekIndex(){ const i = monthGrid(st.y, st.m).findIndex(w => iso(w[0])===iso(st.wk)); return i<0 ? 0 : i; }
 // the box beside a row's words sits level with the letters themselves: fonts put Korean letters a little higher or lower
@@ -2343,6 +2364,29 @@ function fitBoxes(){ try {
   const t = c.measureText('가나다라마바사한글일정'); if (!t.actualBoundingBoxAscent) return;
   const mid = base - (t.actualBoundingBoxAscent - t.actualBoundingBoxDescent) / 2, r = ck.getBoundingClientRect();   // the middle of the letters · of the box
   const dy = (mid - (r.top + r.height / 2)) / fs - .05; if (Math.abs(dy) < 2) app.style.setProperty('--ckdy', dy.toFixed(3) + 'em'); } catch(e) {} }
+// 기간: the pieces of one week are joined into one bar (drawn once, under them) and its name runs along the whole bar
+function spanJoin(){ try {
+  const by = new Map();
+  app.querySelectorAll('.board .cell .cb .it.spbar, .board .dcol .it.spbar').forEach(el => { const k = el.closest('[data-iso]')?.dataset.iso; if (!k) return;
+    const key = el.dataset.ref + '@' + iso(mondayOf(pIso(k))); if (!by.has(key)) by.set(key, []); by.get(key).push({el, k}); });
+  by.forEach(l => {
+    l.sort((a, b) => a.k.localeCompare(b.k)); const f = l[0].el, z = l[l.length - 1].el;
+    if (!f.dataset.bgc){ const cs = getComputedStyle(f); f.dataset.bgc = cs.backgroundColor; f.dataset.bgi = cs.backgroundImage; }
+    l.forEach(x => x.el.classList.add('sj'));
+    const fr = f.getBoundingClientRect(), zr = z.getBoundingClientRect(), s = fr.width / (f.offsetWidth || 1) || 1, w = (zr.right - fr.left) / s;
+    let b = f.querySelector(':scope > .spj'); if (!b){ b = document.createElement('i'); b.className = 'spj'; f.prepend(b); }
+    b.style.cssText = `width:${w}px;background-color:${f.dataset.bgc};background-image:${f.dataset.bgi};`
+      + `border-top-left-radius:${f.classList.contains('sl') ? 0 : ''};border-bottom-left-radius:${f.classList.contains('sl') ? 0 : ''};`
+      + `border-top-right-radius:${z.classList.contains('sr') ? 0 : ''};border-bottom-right-radius:${z.classList.contains('sr') ? 0 : ''}`;
+    const tx = f.querySelector('.tx'); if (tx){ tx.style.width = ''; tx.style.flex = ''; tx.style.maxWidth = '';
+      const left = (tx.getBoundingClientRect().left - fr.left) / s; tx.style.flex = 'none'; tx.style.maxWidth = 'none'; tx.style.width = Math.max(0, w - left - 6) + 'px'; }
+  }); } catch(e) {} }
+// 접기: the row just ticked squeezes down (its top and bottom meeting) into its line
+function foldFx(){ const ref = st.foldFx; st.foldFx = null; if (!ref || !S.set.fold) return;
+  try { app.querySelectorAll(`.board .it.fdd[data-ref="${CSS.escape(ref)}"]`).forEach(el => { if (el.classList.contains('spbar') || !el.animate) return;
+    el.classList.remove('fdd'); const h = el.offsetHeight; el.classList.add('fdd', 'fdg');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches){ el.classList.remove('fdg'); return; }
+    el.animate([{height:h + 'px', marginTop:'1px', marginBottom:'1px', borderRadius:'.6em'}, {height:'4px', marginTop:'3px', marginBottom:'3px', borderRadius:'2px'}], {duration:340, easing:'cubic-bezier(.5,0,.2,1)'}).finished.then(() => el.classList.remove('fdg'), () => el.classList.remove('fdg')); }); } catch(e) {} }
 const wkLab = n => `<i class="wl">week</i><i class="ws">w</i>${n}`;
 // the top-left title: written out in full (2026 · 11 · week4) — when it would run into the buttons beside it, short: 2026 / 26.11 / 11.w4
 function fitTitle(){
@@ -2351,7 +2395,7 @@ function fitTitle(){
   const hl = t.parentElement, room = hl.clientWidth - [...hl.children].reduce((n, x) => n + (x===t ? 0 : x.offsetWidth), 0) - 2;   // the free space between the arrows
   t.classList.remove('cmp'); if (need() + 6 > room) t.classList.add('cmp');   // (a little to spare: the letters can grow a bit once the font arrives)
 }
-try { document.fonts.ready.then(() => { fitTitle(); fitBoxes(); }); document.fonts.addEventListener('loadingdone', () => { fitTitle(); fitBoxes(); }); } catch(e) {}
+try { document.fonts.ready.then(() => { fitTitle(); fitBoxes(); spanJoin(); }); document.fonts.addEventListener('loadingdone', () => { fitTitle(); fitBoxes(); spanJoin(); }); } catch(e) {}
 
 /* ---------- header ---------- */
 function header(){
@@ -2405,7 +2449,7 @@ function weekContent(mon, lvl=0, inMonth=false){
   const ms = []; for (let i=0;i<7;i++){ const k = isoAdd(mon,i); L('days',k).forEach(it => { if (it.star) ms.push({k, it, done:it.done}); }); }
   spansOn(mon).forEach(it => { if (it.star) ms.unshift({k:SPANK.get(it), it, done:it.done}); });   // a 기간 ★ started last week still counts here
   const rms = repStars(mon);
-  const items = L('weeks', mon), sum = (label, l) => `<div class="it sum${l.length && l.every(x=>x.done)?' done':''}">${mark('td',l.length>0 && l.every(x=>x.done),'def')}<span class="tx">${label} ${l.filter(x=>x.done).length}/${l.length}</span></div>`;
+  const items = L('weeks', mon), sum = (label, l) => `<div class="it sum${l.length && l.every(x=>x.done)?' done' + fdC(1):''}">${mark('td',l.length>0 && l.every(x=>x.done),'def')}<span class="tx">${label} ${l.filter(x=>x.done).length}/${l.length}</span></div>`;
   const ci = c => { const i = S.cats.findIndex(x => x.id===c); return i<0 ? 999 : i; }, si = id => { const i = S.subs.findIndex(x => x.id===id); return i<0 ? 999 : i; };
   const gk = (o, k) => { const sub = o.sub && subById(o.sub), cat = sub ? sub.cat : o.cat; return [ci(cat), si(sub?.id), k]; };   // 할일 → 세부할일 → day
   const rows = ms.map(({k, it}) => ({key:gk(it, k), h:itemRow(`days|${k}|${it.id}`, it.type==='event' ? 'ev' : 'td', it.done, it.text, {drag:true, cls:it.type==='event' ? 'k-ev' : 'k-td', hc:hcOf(it), src:it})}))
@@ -2462,8 +2506,9 @@ function weekView(){
   const days = Array.from({length:7}, (_,i)=>addDays(st.wk,i)), wi = weekIndex(), mon = iso(st.wk), P = st.portrait, goal = false;
   const one = st.view==='day', stk = P && !one;
   const heads = days.map((d,i) => `<span class="dw${one && i===st.sel?' sel':''}${iso(d)===TODAY?' tdw':''}" data-act="${one ? 'sel' : stk ? 'openDay' : 'toDay'}" data-i="${i}">${DOW[i]}<i class="dn${iso(d)===TODAY?' td':''}${d.getMonth()!==st.m?' out':''}${holOf(iso(d))?' hol':''}">${d.getDate()}</i></span>`).join('');
+  const anyHol = !one && days.some(d => holOf(iso(d)));   // a holiday name on one day leaves the same room on the others, so 기간 bars stay level
   const col = (d,i) => { const k = iso(d);
-    return `<div class="dcol" data-drop="days|${k}" data-iso="${k}" data-i="${i}">${holOf(k) ? `<div class="dhol">${esc(holOf(k))}</div>` : ''}${dayList(k)}${PLUS(`days|${k}`)}</div>`; };
+    return `<div class="dcol" data-drop="days|${k}" data-iso="${k}" data-i="${i}">${holOf(k) ? `<div class="dhol">${esc(holOf(k))}</div>` : anyHol ? '<div class="dhol" aria-hidden="true">&nbsp;</div>' : ''}${dayList(k)}${PLUS(`days|${k}`)}</div>`; };
   const dbox = (d,i) => { const k = iso(d);
     return `<div class="dbox${k===TODAY?' td':''}${d.getMonth()!==st.m?' out':''}" data-act="openDay" data-i="${i}" data-drop="days|${k}" data-iso="${k}"><div class="dbh"><b${holOf(k)?' class="hol"':''}>${d.getDate()}</b><span>${DOW_K[i]}</span>${holOf(k)?`<em class="hn">${esc(holOf(k))}</em>`:''}</div>${dayList(k)}${PLUS(`days|${k}`)}</div>`; };
   const cols = one ? `<div class="dsplit"><div class="days one" id="oneday"><div class="dwrap${st.dslide?' slide-'+st.dslide:''}">${col(days[st.sel], st.sel)}</div></div>${ttHTML(iso(days[st.sel]))}</div>`
@@ -2696,7 +2741,7 @@ function entriesOf(s, r, L2){
     const ev = i.type==='event', mode = showOf(view, i.star ? 'star' : ev ? 'event' : 'todo');   // a ★ is a ★ first, whatever it is
     if (mode==='none') return;
     if (mode==='dot') return dot(d, i.done ? ' done' : '', `${md(d)} ${esc(i.text)}`, `days|${d}|${i.id}`);
-    out.push({k:d, h:`<div class="pm gen${ev?' ev':''}${i.star?' star':''}${i.done?' done':''}" style="--j:0" data-ref="days|${d}|${i.id}" data-drag><button class="pdot ${i.star?'c':ev?'e':'g'}" data-act="tog" data-ref="days|${d}|${i.id}" aria-label="${esc(i.text)} 완료 표시"></button><span class="pt" data-act="editDay" data-ref="days|${d}|${i.id}">${esc(i.text)}</span>${!dayMode?`<small>${md(d)}</small>`:''}</div>`});
+    out.push({k:d, h:`<div class="pm gen${ev?' ev':''}${i.star?' star':''}${i.done?' done':''}${!i.done && i.fail?' fail':''}" style="--j:0" data-ref="days|${d}|${i.id}" data-drag><button class="pdot ${i.star?'c':ev?'e':'g'}" data-act="tog" data-ref="days|${d}|${i.id}" aria-label="${esc(i.text)} 완료 표시"></button><span class="pt" data-act="editDay" data-ref="days|${d}|${i.id}">${esc(i.text)}</span>${!dayMode?`<small>${md(d)}</small>`:''}</div>`});
   });
   // 루틴: a day row shows it on each of its days; a week / month row shows it once, however many days it has there
   list.filter(m => m.due && msStart(m) <= r.b && m.due >= r.a).forEach(m => {
@@ -2815,8 +2860,8 @@ function halList(){
     const going = subs.flatMap(s => msOf(s.id).filter(m => !m.done && m.due && msStart(m)<=bk.b && m.due>bk.b));
     const ev = [];
     subs.forEach(s => { const list = msOf(s.id);
-      list.filter(m => m.due && m.due>=bk.a && m.due<=bk.b).forEach(m => ev.push({k:m.due, ms:true, h:`<div class="pm${m.done?' done':''}" data-ref="ms||${m.id}" data-drag><button class="pdot" data-act="tog" data-ref="ms||${m.id}"></button><span class="pt" data-act="editMs" data-id="${m.id}">${esc(m.text)}</span>${tagS(s.id)}</div>`}));
-      if (!(st.view==='year' && S.set.hy===3)) dayTodos(s.id, bk.a, bk.b).forEach(({k,i}) => ev.push({k, h:`<div class="pm gen${i.done?' done':''}" data-ref="days|${k}|${i.id}" data-drag>${mark('td',i.done)}<span class="pt" data-act="editDay" data-ref="days|${k}|${i.id}">${esc(i.text)}</span>${tagS(s.id)}</div>`})); });
+      list.filter(m => m.due && m.due>=bk.a && m.due<=bk.b).forEach(m => ev.push({k:m.due, ms:true, h:`<div class="pm${m.done?' done':''}${!m.done && m.fail?' fail':''}" data-ref="ms||${m.id}" data-drag><button class="pdot" data-act="tog" data-ref="ms||${m.id}"></button><span class="pt" data-act="editMs" data-id="${m.id}">${esc(m.text)}</span>${tagS(s.id)}</div>`}));
+      if (!(st.view==='year' && S.set.hy===3)) dayTodos(s.id, bk.a, bk.b).forEach(({k,i}) => ev.push({k, h:`<div class="pm gen${i.done?' done':''}${!i.done && i.fail?' fail':''}" data-ref="days|${k}|${i.id}" data-drag>${mark('td',i.done, !i.done && i.fail ? 'fail' : '')}<span class="pt" data-act="editDay" data-ref="days|${k}|${i.id}">${esc(i.text)}</span>${tagS(s.id)}</div>`})); });
     const msFirst = st.view==='year' && S.set.hy===1, days = !(st.view==='month' && S.set.hm===2) && !msFirst;
     ev.sort((x,y) => (msFirst ? (y.ms?1:0)-(x.ms?1:0) : 0) || x.k.localeCompare(y.k));
     let body = '', last = '';
@@ -2955,6 +3000,9 @@ function pvTT(){ const col = ttMode()==='col', h0 = S.set.tts ?? 5, hs = [h0, h0
     : `<span class="pvtt">${hs.map((h, i) => `<span class="pvth"><small>${h}</small><span class="pvg">${i===1 ? '<b style="left:16.6%;width:50%">운동</b>' : ''}</span></span>`).join('')}</span>`; }
 function pvRep(){ const r = S.set.rph || 0;
   return `<span class="pvcell"><span class="pvd">12</span><span class="pvr" style="background:color-mix(in srgb,#e0533f 22%,var(--paper))">${mark('ev', false, 'def')}<span>치과 3시</span></span>${r ? '' : `<span class="pvr">${mark('td', true, 'def')}<span>매일 운동하기</span></span><span class="pvr">${mark('td', false, 'def')}<span>매일 일기쓰기</span></span>`}<span class="pvr">${mark('td', false, 'def')}<span>장보기</span></span>${r ? '<span class="rpdots"><i class="on"></i><i></i></span>' : ''}</span>`; }
+function pvFold(){ const f = S.set.fold, blue = `color-mix(in srgb,${PVC} 80%,var(--paper))`, grey = 'color-mix(in srgb,var(--ink) 26%,var(--paper))';
+  const done = (text, cat) => f ? `<i class="pvfd" style="background:${cat && S.set.hlcat!==false ? blue : grey}"></i>` : `<span class="pvr${cat && S.set.hlcat!==false ? ' bg' : ''}"${cat && S.set.hlcat!==false ? ` style="--pb:${PVC}30"` : ''}>${mark('td', true, 'def')}<span style="text-decoration:line-through;color:var(--mute)">${text}</span></span>`;
+  return `<span class="pvcell"><span class="pvd">12</span>${pvRow('ev', '치과 3시')}${done('듀오링고', true)}${pvRow('td', '토익 단어', {cat:true})}${done('장보기', false)}${pvRow('td', '빨래')}</span>`; }
 function pvFail(v){ const hc = S.set.hlc?.todo || '#fbe2cb';
   return `<span class="pvfail pvf${v}"><span class="it k-td fail" style="background:color-mix(in srgb,${hc} 45%,var(--paper));border-radius:.6em;padding:0 4px">${mark('td', false, 'fail def')}<span class="tx">장보기</span></span><span class="it k-td done" style="border-radius:.6em;padding:0 4px">${mark('td', true, 'def')}<span class="tx">빨래</span></span></span>`; }
 function pvRoad(){ const it = (k, mk, text) => fullIn(k) ? `<span class="pvri">${mk}<span>${text}</span></span>` : `<span class="pvri dot"><i></i></span>`;
@@ -3004,6 +3052,9 @@ function settingsHTML(){
     <div class="sec"><div class="sh">캘린더에 반복</div>
       <div class="hfrow">${[[0,'표시'],[1,'가리기']].map(([v,l]) => `<button class="hft${(S.set.rph ? 1 : 0)===v?' on':''}" data-act="setv" data-k="rph" data-v="${v}">${l}</button>`).join('')}</div>
       ${pvBox(pvRep(), 'in')}</div>
+    <div class="sec"><div class="sh">완료·못함 항목</div><div class="sd">완료하거나 못함으로 표시한 항목을 선으로 접으면 남은 일이 한눈에 보여요. 목표가 있으면 목표 색, 없으면 회색 선이 되고, 선을 누르면 다시 펼쳐져요.</div>
+      <div class="hfrow">${[[0,'그대로'],[1,'선으로 접기']].map(([v,l]) => `<button class="hft${(S.set.fold ? 1 : 0)===v?' on':''}" data-act="setv" data-k="fold" data-v="${v}">${l}</button>`).join('')}</div>
+      ${pvBox(pvFold(), 'in')}</div>
     <div class="sec"><div class="sh">항목 색</div><div class="sd">일정과 할일에 칠할 색을 고릅니다. 월간·주간 페이지에 적용돼요.</div>
       ${hl('event','일정','ev')}${hl('todo','할일','td')}
       <div class="hlrow"><button class="sw4${S.set.hlcat!==false?' on':''}" data-act="setcat" role="switch" aria-checked="${S.set.hlcat!==false}"><i></i></button><span class="hltx">목표가 있는 항목은 목표 색으로 칠하기</span></div>${pvBox(pvRow('ev', '치과 3시') + pvRow('td', '장보기') + pvRow('td', '토익 단어', {cat:true}))}</div>
@@ -3159,7 +3210,7 @@ function render0(){
   // a sheet that stays open keeps its scroll position and doesn't fade in again
   const boxWas = !!app.querySelector('.boxov'), oldSet = app.querySelector('#set'), oldEd = app.querySelector('#ed'), setTop = oldSet?.scrollTop || 0, edTop = oldEd?.scrollTop || 0;
   st.setStill = !!oldSet;
-  app.className = 'fv2 ' + (st.portrait ? 'portrait' : '') +  (hc.event ? ' hl-ev' : '') + (hc.todo ? ' hl-td' : '') + (hc.routine ? ' hl-rt' : '') + (S.set.hlcat!==false ? ' hl-hc' : '') + (sbv() ? ' sb' + sbv() : '');
+  app.className = 'fv2 ' + (st.portrait ? 'portrait' : '') +  (hc.event ? ' hl-ev' : '') + (hc.todo ? ' hl-td' : '') + (hc.routine ? ' hl-rt' : '') + (S.set.hlcat!==false ? ' hl-hc' : '') + (sbv() ? ' sb' + sbv() : '') + (S.set.fold ? ' fold' : '');
   applyTheme();
   app.style.setProperty('--hl-ev', hc.event || 'transparent'); app.style.setProperty('--hl-td', hc.todo || 'transparent'); app.style.setProperty('--hl-rt', hc.routine || 'transparent'); app.style.setProperty('--hl-hg', hc.hal || 'transparent');
   const full = !st.hal && st.view==='month' && growRows();
@@ -3290,6 +3341,7 @@ function step(dir){
   if (st.view==='year' || st.view==='years') setYM(st.y+dir, st.m); else if (st.view==='month') setYM(st.y, st.m+dir); else shiftWeek(dir);
 }
 function toggleRef(ref){
+  if (st.peek===ref) st.peek = null; st.foldFx = ref;
   if (failOf(ref)){ setFail(ref, false); save(); refreshBehind(); return; }
   const [coll, key, id] = ref.split('|');
   if (coll==='ss'){ const m = msById(id); if (m) setMsDays(m, [key], !sDone(key, id)); }
@@ -3930,6 +3982,7 @@ document.addEventListener('click', e => {
   const it = t.closest('.it[data-ref]');
   if (it && !it.classList.contains('sum')){
     const ref = it.dataset.ref, wrow = it.closest('.month .wrow');
+    if (it.classList.contains('fdd') && it.closest('.board')){ st.peek = ref; refreshBehind(); return; }   // 접기: a tap on the line opens that row again
     if (t.closest('.mmo')){ (st.memoOpen ||= {})[ref] = !st.memoOpen[ref]; refreshBehind(); return; }   // the small ≡ folds its memo open / shut
     if (t.closest('.ck')) toggleRef(ref);          // the mark checks
     else openEditor(ref);                           // the words open the edit sheet — on every page
@@ -4478,7 +4531,7 @@ function openCkMenu(ref, el){
   ckMenu = m;
 }
 function setCk(ref, want, done){
-  const fail = failOf(ref);
+  const fail = failOf(ref); if (st.peek===ref) st.peek = null; st.foldFx = ref;
   if (want==='fail'){ if (fail) return; setFail(ref, true); if (done){ setFail(ref, false); toggleRef(ref); setFail(ref, true); } save(); refreshBehind(); return; }
   if (fail) setFail(ref, false);
   if ((want==='done') !== done) toggleRef(ref); else { save(); refreshBehind(); }
@@ -4487,12 +4540,16 @@ document.addEventListener('pointerdown', e => {
   if (ckMenu && !e.target.closest('.ckmenu')){ closeCkMenu(); st.noClick = Date.now(); }   // a tap outside folds the menu (and does nothing else)
   const el = e.button > 0 || st.ed || st.setOpen ? null : ckTarget(e.target), ref = el && ckRefOf(el);
   if (!el || !canFail(ref)) return;
-  ckp = {x:e.clientX, y:e.clientY, t:setTimeout(() => { if (!ckp) return; ckp.on = true; try { navigator.vibrate?.(12); } catch(err) {} openCkMenu(ref, el); }, 430)};
+  ckp = {x:e.clientX, y:e.clientY, t:setTimeout(() => { if (!ckp) return; ckp.on = true; try { navigator.vibrate?.(12); } catch(err) {} openCkMenu(ref, el); noSel(); }, 430)};
 });
 document.addEventListener('pointermove', e => { if (ckp && !ckp.on && Math.hypot(e.clientX - ckp.x, e.clientY - ckp.y) > 8){ clearTimeout(ckp.t); ckp = null; } });
 const ckEnd = () => { if (!ckp) return; clearTimeout(ckp.t); if (ckp.on) st.noClick = Date.now(); ckp = null; };   // the release after a hold is not a tap
 document.addEventListener('pointerup', ckEnd); document.addEventListener('pointercancel', ckEnd);
 document.addEventListener('contextmenu', e => { if (ckTarget(e.target)) e.preventDefault(); });
+// while a box is pressed (or its hold menu is up) nothing gets selected; a stray selection is cleared
+document.addEventListener('selectstart', e => { if (ckp || ckMenu || (e.target.closest && ckTarget(e.target.nodeType===1 ? e.target : e.target.parentElement))) e.preventDefault(); });
+const noSel = () => { try { const s = getSelection(); if (s && !s.isCollapsed && !document.activeElement?.matches?.('input,textarea,[contenteditable="true"]')) s.removeAllRanges(); } catch(e) {} };
+document.addEventListener('pointerup', () => { if (ckMenu) noSel(); });
 document.addEventListener('keydown', e => { if (e.key==='Escape' && ckMenu){ closeCkMenu(); e.stopPropagation(); } }, true);
 
 /* ---------- press, hold and drag (mouse and touch alike) ---------- */
@@ -4754,7 +4811,7 @@ addEventListener('resize', () => { if (Z.s > 1.01){ layout(); applyZoom(); } });
 { const r0 = render, d0 = drawQp, e0 = redrawEd;
   render = function(){ ttKeep(); const k = Z.s > 1.01;
     if (k){ st.slide = null; st.dslide = null; }   // no sliding while zoomed in
-    const v = r0.apply(this, arguments); fitTitle(); fitBoxes(); ttPlace(); if (k){ app.querySelector('main')?.classList.add('zm'); applyZoom(); } else zchip.hidden = true; fitSheet(); fitZoom(); return v; };
+    const v = r0.apply(this, arguments); fitTitle(); fitBoxes(); spanJoin(); ttPlace(); if (k){ app.querySelector('main')?.classList.add('zm'); applyZoom(); } else zchip.hidden = true; fitSheet(); fitZoom(); return v; };
   drawQp = function(){ const v = d0.apply(this, arguments); zchip.hidden = Z.s <= 1.01 || !!(st.ed || st.qp || st.setOpen); fitSheet(); fitZoom(); return v; };
   redrawEd = function(){ const v = e0.apply(this, arguments); fitSheet(); fitZoom(); return v; }; }
 addEventListener('resize', () => { fitSheet(); fitTitle(); });
@@ -4837,6 +4894,21 @@ const h = location.hash.slice(1), hv = h.match(/(years|year|month|week|day)/);
 if (hv) st.view = hv[1];
 if (/hal/.test(h)) st.hal = true;
 if (/goal/.test(h)) st.pm = 'goal';
+// a new day while the planner stays open (past midnight, or back from the background): the page starts again on the new day,
+// keeping the view it was on — only when nothing is open, and after a pending cloud save has gone out
+let dayGoing = false;
+function checkNewDay(){
+  const d = new Date(); d.setHours(0,0,0,0);
+  if (dayGoing || iso(d)===TODAY) return;
+  if (st.ed || st.qp || st.setOpen || st.tt || st.boxOpen || ckMenu || (typeof guideAt!=='undefined' && guideAt >= 0) || document.body.classList.contains('dnd')) return;
+  dayGoing = true;
+  const go = () => { try { history.replaceState(null, '', '#' + (st.hal ? 'hal-' : '') + (st.pm==='goal' ? 'goal-' : '') + st.view); } catch(e) {} location.reload(); };
+  if (typeof signedIn==='function' && signedIn()){ clearTimeout(pushTimer); Promise.race([syncNow(), new Promise(r => setTimeout(r, 4000))]).catch(() => {}).finally(go); } else go();
+}
+setInterval(checkNewDay, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewDay(); });
+addEventListener('focus', checkNewDay); addEventListener('pageshow', checkNewDay);
+document.addEventListener('click', () => setTimeout(checkNewDay, 0), true);
 // pieces made by an earlier "이번 주만 / 이번 달만" (a separate 반복 under the same 세부) go back inside their 반복
 (function joinPieces(){ let moved = false;
   S.ms.slice().forEach(n => { if (!n.start || n.due===OPEN) return;
@@ -4862,5 +4934,4 @@ if (/msed$/.test(h)) newHal('ms');
 })();
 
 </script>
-
 </body></html>
