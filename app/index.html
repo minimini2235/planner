@@ -623,14 +623,15 @@ main{flex:1;min-height:0;position:relative}
 #app#app#app .board .it.it.spbar.sj{background:transparent!important;overflow:visible}
 #app#app#app .board .it.it.spbar.sj>.itx{overflow:visible}
 /* 설정 → 완료·못함 접기: a finished (or 못함) row folds into one line of its 목표 colour (grey without one); a tap opens it again */
-#app#app#app.fold .board .it.it.fdd:not(.spbar){position:relative;height:4px;min-height:0;padding-top:0;padding-bottom:0;margin-top:3px;margin-bottom:3px;overflow:visible;border-radius:2px;background:color-mix(in srgb,var(--ink) 26%,var(--paper));cursor:pointer}
-#app#app#app#app.fold.hl-hc .board .it.it.k-hg.fdd:not(.spbar){background:color-mix(in srgb,var(--hcs) 80%,var(--paper))}
+#app#app#app.fold .board .it.it.fdd:not(.spbar){position:relative;height:2.5px;min-height:0;padding-top:0;padding-bottom:0;margin-top:3.5px;margin-bottom:3.5px;overflow:visible;border-radius:2px;background:color-mix(in srgb,var(--ink) 16%,var(--paper));cursor:pointer}
+#app#app#app#app.fold.hl-hc .board .it.it.k-hg.fdd:not(.spbar){background:color-mix(in srgb,var(--hcs) 48%,#fff)}
+html.dark #app#app#app#app.fold.hl-hc .board .it.it.k-hg.fdd:not(.spbar){background:color-mix(in srgb,color-mix(in srgb,var(--hcs) 48%,#fff) 62%,var(--paper))}
 #app#app#app.fold .board .it.it.fdd:not(.spbar)>*{visibility:hidden}
 #app#app#app.fold .board .it.it.fdd:not(.spbar)::after{content:'';position:absolute;left:0;right:0;top:-5px;bottom:-5px}
 #app#app#app.fold .board .it.it.fdd.fdg:not(.spbar){overflow:hidden;background:none}
 #app#app#app.fold .board .it.it.fdd.fdg:not(.spbar)>*{visibility:visible;animation:fdgo .3s ease forwards}
 @keyframes fdgo{to{opacity:0}}
-.pvfd{display:block;height:4px;border-radius:2px;margin:4px 0}
+.pvfd{display:block;height:2.5px;border-radius:2px;margin:5px 0}
 .board .it.spbar>.spj{position:absolute;left:0;top:0;bottom:0;z-index:-1;border-radius:.6em;pointer-events:none}
 /* 기간 on one day at a time: its days under the words; hidden in the small month cells */
 .it .aux.span{letter-spacing:0;font-variant-numeric:tabular-nums}
@@ -2128,14 +2129,19 @@ const memoBtn = ref => { const mo = !!st.memoOpen?.[ref]; return `<button class=
 const memoBox = (ref, memo) => memo && st.memoOpen?.[ref] ? `<div class="itmemo">${esc(memo)}</div>` : '';
 // 못함 (couldn't do it): an item's own flag, or a day of a 반복 (S.sfail · S.rfail) — never together with 완료
 const canFail = ref => /^(days|weeks|stack|box|ms|ss|rt|rk)\|/.test(ref || '');
-function failOf(ref){ if (!canFail(ref)) return false; const [c, k, id] = ref.split('|');
+// a week / month of a 반복 (and a 주간목표 반복 row): 못함 once every day there is filled in — 완료 or 못함 — and at least one is 못함
+const fillFail = (ks, dn, fl) => ks.length > 0 && ks.every(d => dn(d) || fl(d)) && ks.some(d => !dn(d) && fl(d));
+function failOf(ref){
+  if (/^rw\|/.test(ref || '')){ const [, mon, cr] = ref.split('|'), [c, rid] = cr.split(':'), x = repStars(mon).find(x => x.c===c && x.o.id===rid); if (!x) return false;
+    return c==='ms' ? fillFail(x.ks, d => sDone(d, rid), d => !!S.sfail?.[`${d}|${rid}`]) : fillFail(x.ks, d => !!S.rdone?.[`${d}|${rid}`], d => !!S.rfail?.[`${d}|${rid}`]); }
+  if (!canFail(ref)) return false; const [c, k, id] = ref.split('|');
   if (c==='days' || c==='weeks') return !!(S[c]?.[k] || []).find(x => x.id===id)?.fail;
   if (c==='stack') return !!(S.stack?.all || []).find(x => x.id===id)?.fail;
   if (c==='box') return !!boxFind(id)?.o.fail;
   if (c==='ms') return !!msById(id)?.fail;
   if (c==='ss') return !!S.sfail?.[`${k}|${id}`];
   if (c==='rt') return !!S.rfail?.[`${k}|${id}`];
-  const [a, b] = k.split('~'), m = msById(id), ks = m ? repDays(m, a, b) : []; return ks.length > 0 && ks.every(d => S.sfail?.[`${d}|${id}`]); }
+  const [a, b] = k.split('~'), m = msById(id), ks = m ? repDays(m, a, b) : []; return fillFail(ks, d => sDone(d, id), d => !!S.sfail?.[`${d}|${id}`]); }
 function setFail(ref, on){ if (!canFail(ref)) return; const [c, k, id] = ref.split('|');
   const flag = o => { if (!o) return; if (on) o.fail = true; else delete o.fail; };
   const put = (mp, key) => { if (on) mp[key] = true; else delete mp[key]; };
@@ -2386,7 +2392,7 @@ function foldFx(){ const ref = st.foldFx; st.foldFx = null; if (!ref || !S.set.f
   try { app.querySelectorAll(`.board .it.fdd[data-ref="${CSS.escape(ref)}"]`).forEach(el => { if (el.classList.contains('spbar') || !el.animate) return;
     el.classList.remove('fdd'); const h = el.offsetHeight; el.classList.add('fdd', 'fdg');
     if (matchMedia('(prefers-reduced-motion: reduce)').matches){ el.classList.remove('fdg'); return; }
-    el.animate([{height:h + 'px', marginTop:'1px', marginBottom:'1px', borderRadius:'.6em'}, {height:'4px', marginTop:'3px', marginBottom:'3px', borderRadius:'2px'}], {duration:340, easing:'cubic-bezier(.5,0,.2,1)'}).finished.then(() => el.classList.remove('fdg'), () => el.classList.remove('fdg')); }); } catch(e) {} }
+    el.animate([{height:h + 'px', marginTop:'1px', marginBottom:'1px', borderRadius:'.6em'}, {height:'2.5px', marginTop:'3.5px', marginBottom:'3.5px', borderRadius:'2px'}], {duration:340, easing:'cubic-bezier(.5,0,.2,1)'}).finished.then(() => el.classList.remove('fdg'), () => el.classList.remove('fdg')); }); } catch(e) {} }
 const wkLab = n => `<i class="wl">week</i><i class="ws">w</i>${n}`;
 // the top-left title: written out in full (2026 · 11 · week4) — when it would run into the buttons beside it, short: 2026 / 26.11 / 11.w4
 function fitTitle(){
@@ -3000,7 +3006,7 @@ function pvTT(){ const col = ttMode()==='col', h0 = S.set.tts ?? 5, hs = [h0, h0
     : `<span class="pvtt">${hs.map((h, i) => `<span class="pvth"><small>${h}</small><span class="pvg">${i===1 ? '<b style="left:16.6%;width:50%">운동</b>' : ''}</span></span>`).join('')}</span>`; }
 function pvRep(){ const r = S.set.rph || 0;
   return `<span class="pvcell"><span class="pvd">12</span><span class="pvr" style="background:color-mix(in srgb,#e0533f 22%,var(--paper))">${mark('ev', false, 'def')}<span>치과 3시</span></span>${r ? '' : `<span class="pvr">${mark('td', true, 'def')}<span>매일 운동하기</span></span><span class="pvr">${mark('td', false, 'def')}<span>매일 일기쓰기</span></span>`}<span class="pvr">${mark('td', false, 'def')}<span>장보기</span></span>${r ? '<span class="rpdots"><i class="on"></i><i></i></span>' : ''}</span>`; }
-function pvFold(){ const f = S.set.fold, blue = `color-mix(in srgb,${PVC} 80%,var(--paper))`, grey = 'color-mix(in srgb,var(--ink) 26%,var(--paper))';
+function pvFold(){ const f = S.set.fold, blue = `color-mix(in srgb,${PVC} 48%,#fff)`, grey = 'color-mix(in srgb,var(--ink) 16%,var(--paper))';
   const done = (text, cat) => f ? `<i class="pvfd" style="background:${cat && S.set.hlcat!==false ? blue : grey}"></i>` : `<span class="pvr${cat && S.set.hlcat!==false ? ' bg' : ''}"${cat && S.set.hlcat!==false ? ` style="--pb:${PVC}30"` : ''}>${mark('td', true, 'def')}<span style="text-decoration:line-through;color:var(--mute)">${text}</span></span>`;
   return `<span class="pvcell"><span class="pvd">12</span>${pvRow('ev', '치과 3시')}${done('듀오링고', true)}${pvRow('td', '토익 단어', {cat:true})}${done('장보기', false)}${pvRow('td', '빨래')}</span>`; }
 function pvFail(v){ const hc = S.set.hlc?.todo || '#fbe2cb';
@@ -3342,6 +3348,8 @@ function step(dir){
 }
 function toggleRef(ref){
   if (st.peek===ref) st.peek = null; st.foldFx = ref;
+  if (ref.startsWith('rw|') && failOf(ref)){ const [, mon, cr] = ref.split('|'), [c, rid] = cr.split(':'), x = repStars(mon).find(x => x.c===c && x.o.id===rid), mp = c==='ms' ? S.sfail : S.rfail;   // a 주간목표 반복 shown 못함: a tap clears its 못함 days
+    if (x && mp) x.ks.forEach(d => delete mp[`${d}|${rid}`]); save(); refreshBehind(); return; }
   if (failOf(ref)){ setFail(ref, false); save(); refreshBehind(); return; }
   const [coll, key, id] = ref.split('|');
   if (coll==='ss'){ const m = msById(id); if (m) setMsDays(m, [key], !sDone(key, id)); }
