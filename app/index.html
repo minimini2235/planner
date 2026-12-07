@@ -632,6 +632,13 @@ html.dark #app#app#app#app.fold.hl-hc .board .it.it.k-hg.fdd:not(.spbar){backgro
 #app#app#app.fold .board .it.it.fdd.fdg:not(.spbar)>*{visibility:visible;animation:fdgo .3s ease forwards}
 @keyframes fdgo{to{opacity:0}}
 .pvfd{display:block;height:2.5px;border-radius:2px;margin:5px 0}
+.dwh{position:absolute;right:3px;bottom:1px;max-width:calc(50% - 18px);overflow:hidden;text-overflow:ellipsis;font-size:9.5px;font-style:normal;line-height:12px;color:#d8463c;pointer-events:none}
+html.dark .dwh{color:#ff8a80}
+/* 기간 lanes: a day's own rows move up into an empty lane above a bar — one line high, so every bar stays level */
+#app#app#app .board .it.it.inlane{height:1.35em;min-height:0;margin-top:1px;margin-bottom:1px;overflow:hidden;align-items:center}
+#app#app#app .board .it.it.inlane>.itx{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35em}
+#app#app#app .board .it.it.inlane>.itx>*{white-space:nowrap}
+#app#app#app .board .it.it.inlane>.ck{margin-top:0}
 .board .it.spbar>.spj{position:absolute;left:0;top:0;bottom:0;z-index:-1;border-radius:.6em;pointer-events:none}
 /* 기간 on one day at a time: its days under the words; hidden in the small month cells */
 .it .aux.span{letter-spacing:0;font-variant-numeric:tabular-nums}
@@ -2331,6 +2338,7 @@ function syncRows(){
   const cal = app.querySelector('.month .cal'), wk = app.querySelector('.month .wkbox'); if (!cal) return;
   app.querySelectorAll('.month .cb[data-iso]').forEach(b => { if (!b.closest('.cell.out')) b.innerHTML = cellHTML(b.dataset.iso, 0); });
   app.querySelectorAll('.month .wrow[data-w]').forEach(r => { r.querySelector('.wlist').innerHTML = weekContent(r.dataset.w, 0, true); });
+  try { spanFill(); } catch(e) {}   // rows move up into empty 기간 lanes before the rows are measured
   app.querySelectorAll('.board.month .cell .cb').forEach(cb => { const d = cb.querySelector('.rpdots'); cb.style.paddingBottom = d ? (d.offsetHeight + 4) + 'px' : ''; });   // room for the 반복 dots (one line or two)
   const n = +cal.dataset.rows, auto = Array(n).fill('auto').join(' ');
   [cal, wk].forEach(el => { if (el) el.style.transition = 'none'; });   // measuring must not play the unfold animation
@@ -2370,8 +2378,17 @@ function fitBoxes(){ try {
   const t = c.measureText('가나다라마바사한글일정'); if (!t.actualBoundingBoxAscent) return;
   const mid = base - (t.actualBoundingBoxAscent - t.actualBoundingBoxDescent) / 2, r = ck.getBoundingClientRect();   // the middle of the letters · of the box
   const dy = (mid - (r.top + r.height / 2)) / fs - .05; if (Math.abs(dy) < 2) app.style.setProperty('--ckdy', dy.toFixed(3) + 'em'); } catch(e) {} }
+// 기간 lanes keep every bar level; a day with nothing in a lane above one of its bars lends that room to its own rows (next ones first, one line each)
+function spanFill(){
+  new Set([...app.querySelectorAll('.board .cell .cb .spgap, .board .days:not(.one) .dcol .spgap')].map(g => g.parentElement)).forEach(box => {
+    const gaps = [...box.querySelectorAll(':scope > .spgap')]; if (!gaps.length) return;
+    const all = [...box.children], from = Math.max(...[...box.querySelectorAll(':scope > .spgap, :scope > .spbar')].map(e => all.indexOf(e))) + 1;
+    const rows = all.slice(from).filter((e, i, l) => e.matches('.it[data-ref]:not(.spbar):not(.fdd):not(.sum)') && !e.nextElementSibling?.classList.contains('itmemo'));
+    gaps.forEach(g => { const r = rows.shift(); if (!r) return; r.classList.add('inlane'); g.replaceWith(r); });
+  });
+}
 // 기간: the pieces of one week are joined into one bar (drawn once, under them) and its name runs along the whole bar
-function spanJoin(){ try {
+function spanJoin(){ try { spanFill();
   const by = new Map();
   app.querySelectorAll('.board .cell .cb .it.spbar, .board .dcol .it.spbar').forEach(el => { const k = el.closest('[data-iso]')?.dataset.iso; if (!k) return;
     const key = el.dataset.ref + '@' + iso(mondayOf(pIso(k))); if (!by.has(key)) by.set(key, []); by.get(key).push({el, k}); });
@@ -2511,10 +2528,9 @@ function weekView(){
   // 일 = one day, big (every screen) · 주 = seven columns (wide) or the seven days stacked, each in its own rounded box (tall)
   const days = Array.from({length:7}, (_,i)=>addDays(st.wk,i)), wi = weekIndex(), mon = iso(st.wk), P = st.portrait, goal = false;
   const one = st.view==='day', stk = P && !one;
-  const heads = days.map((d,i) => `<span class="dw${one && i===st.sel?' sel':''}${iso(d)===TODAY?' tdw':''}" data-act="${one ? 'sel' : stk ? 'openDay' : 'toDay'}" data-i="${i}">${DOW[i]}<i class="dn${iso(d)===TODAY?' td':''}${d.getMonth()!==st.m?' out':''}${holOf(iso(d))?' hol':''}">${d.getDate()}</i></span>`).join('');
-  const anyHol = !one && days.some(d => holOf(iso(d)));   // a holiday name on one day leaves the same room on the others, so 기간 bars stay level
+  const heads = days.map((d,i) => `<span class="dw${one && i===st.sel?' sel':''}${iso(d)===TODAY?' tdw':''}" data-act="${one ? 'sel' : stk ? 'openDay' : 'toDay'}" data-i="${i}">${DOW[i]}<i class="dn${iso(d)===TODAY?' td':''}${d.getMonth()!==st.m?' out':''}${holOf(iso(d))?' hol':''}">${d.getDate()}</i>${!one && !stk && holOf(iso(d)) ? `<em class="dwh" title="${esc(holOf(iso(d)))}">${esc(holOf(iso(d)))}</em>` : ''}</span>`).join('');
   const col = (d,i) => { const k = iso(d);
-    return `<div class="dcol" data-drop="days|${k}" data-iso="${k}" data-i="${i}">${holOf(k) ? `<div class="dhol">${esc(holOf(k))}</div>` : anyHol ? '<div class="dhol" aria-hidden="true">&nbsp;</div>' : ''}${dayList(k)}${PLUS(`days|${k}`)}</div>`; };
+    return `<div class="dcol" data-drop="days|${k}" data-iso="${k}" data-i="${i}">${one && holOf(k) ? `<div class="dhol">${esc(holOf(k))}</div>` : ''}${dayList(k)}${PLUS(`days|${k}`)}</div>`; };
   const dbox = (d,i) => { const k = iso(d);
     return `<div class="dbox${k===TODAY?' td':''}${d.getMonth()!==st.m?' out':''}" data-act="openDay" data-i="${i}" data-drop="days|${k}" data-iso="${k}"><div class="dbh"><b${holOf(k)?' class="hol"':''}>${d.getDate()}</b><span>${DOW_K[i]}</span>${holOf(k)?`<em class="hn">${esc(holOf(k))}</em>`:''}</div>${dayList(k)}${PLUS(`days|${k}`)}</div>`; };
   const cols = one ? `<div class="dsplit"><div class="days one" id="oneday"><div class="dwrap${st.dslide?' slide-'+st.dslide:''}">${col(days[st.sel], st.sel)}</div></div>${ttHTML(iso(days[st.sel]))}</div>`
