@@ -650,7 +650,10 @@ main.vroll #pg{height:auto!important;display:flex;flex-direction:column}
 .vpg+.vpg,.vpg[data-off="0"]{border-top:0}
 .vpg::before{content:attr(data-name);display:block;font-size:11px;letter-spacing:.06em;color:var(--mute);padding:0 2px 6px}
 .vpg[data-off="0"]::before{color:var(--ink)}
-.htable.vroll{overflow-y:auto;overscroll-behavior-y:contain}
+.htable.vroll{overflow-y:auto;overscroll-behavior-y:contain;overflow-anchor:none}
+.ht.hv>.hblk{grid-column:1/-1;display:grid;grid-template-columns:subgrid}
+.ht.hv.hfz{grid-template-columns:var(--hcols)!important}
+.ht.hv.hfz>.hblk{grid-template-columns:var(--hcols);contain:layout style}
 .board .it.spbar>.spj{position:absolute;left:0;top:0;bottom:0;z-index:-1;border-radius:.6em;pointer-events:none}
 /* 기간 on one day at a time: its days under the words; hidden in the small month cells */
 .it .aux.span{letter-spacing:0;font-variant-numeric:tabular-nums}
@@ -2853,6 +2856,7 @@ function lanesHTML(s, r, L2){ // a stretch is drawn while a milestone is running
 function halTable(){
   const subs = visSubs();
   if (!subs.length) return `<div class="empty"><b>세부목표가 없어요</b>위에서 목표를 고르고 “+ 세부목표”로 세부목표(예: 공부 → 수학)를 만들어 주세요.</div>`;
+  if (vMode()) return halTableV(subs);
   // the dates (week / day / month) in one box; each 할일 gets its own roadmap box, with gaps between them
   const rows = hRows(), groups = userCats().map(c => ({c, subs:subs.filter(s => s.cat===c.id)})).filter(g => g.subs.length);
   const two = false, top = 1, last = rows.length-1;   // no small 할일 name row above the 세부할일 names (the chips on top already say it)
@@ -2875,6 +2879,91 @@ function halTable(){
   }));
   return `<div class="ht split ${st.view}${rows[0]?.range?' range':''} v${S.set.hv} wide${nolab?' nolab':''}" style="grid-template-columns:${cols.join(' ')};grid-template-rows:${two?'22px ':''}32px repeat(${rows.length},auto)">${h}</div>`;
 }
+/* 목표 · 세로로: one table that runs from the first 할일 · 일정 of the 목표(s) shown to the last one.
+   a 반복 counts from its first day up to today at most (its days still to come don't stretch the table down).
+   it's built a period at a time — a few screens above and below what's in view — and never redrawn while it scrolls */
+let HB = null, hIdle = 0, hMoved = false;   // the first and last day of the table on screen (null: nothing there yet → this period only)
+function hBounds(subs){
+  let a = null, b = null; const put = (x, y) => { if (!a || x < a) a = x; if (!b || y > b) b = y; };
+  subs.forEach(s => { const L = dayTodos(s.id, '0000-00-00', '9999-12-31'); if (L.length) put(L[0].k, L[L.length - 1].k);
+    msOf(s.id).filter(m => m.due).forEach(m => { const r = realSpan(m); put(r.a, r.b < TODAY ? r.b : r.a > TODAY ? r.a : TODAY); }); });   // a 반복: its first day, and up to today at most
+  return a ? [a, b] : null;
+}
+const pvOf = () => `${st.y}|${st.m}|${iso(st.wk)}|${st.sel}`;
+const pvSet = s => { const [y, m, wk, sel] = s.split('|'); st.y = +y; st.m = +m; st.wk = pIso(wk); st.sel = +sel; };
+const vGo = off => { for (let i = 0; i < Math.abs(off); i++) vStep(Math.sign(off)); };
+const hWhat = () => st.view==='years' ? `${st.y}–${st.y+4}` : st.view==='year' ? `${st.y}` : st.view==='month' ? `${st.y}.${st.m+1}` : `${st.y}.${st.m+1}.w${weekIndex()+1}`;
+function hCols(subs){
+  const groups = userCats().map(c => ({c, subs:subs.filter(s => s.cat===c.id)})).filter(g => g.subs.length), cols = ['52px'], place = {}, L2 = {};
+  groups.forEach(g => { cols.push('14px'); g.subs.forEach(s => { place[s.id] = cols.length + 1; cols.push('minmax(max-content,1fr)'); L2[s.id] = lanesOf(s.id); }); });
+  return {groups, cols, place, L2};
+}
+// the rows of the period st is on, as one block (rows already in the table — a week shared by two months — are left out)
+function hBlock(seen, C, B, center){
+  const [pa, pb] = halRange(), all = halRows0();
+  const rows = all.filter(r => !seen.has(r.rk) && (!B || (r.b >= B[0] && r.a <= B[1]))), last = rows.length - 1;
+  let h = '';
+  rows.forEach((r, i) => { seen.add(r.rk);
+    const p0 = r===all[0], lab = p0 && st.view==='year' ? `<b>${r.a.slice(0,4)}</b><span>${+r.a.slice(5,7)}월</span>` : p0 && st.view==='month' ? `<b>${st.m + 1}월</b>` : r.lab, blk = r.blk || i===0;
+    const be = (i===0 ? ' bf' : '') + (i===last ? ' bl' : '');
+    h += `<div class="hlab${blk?' blk':''}${r.td?' td':''}${r.go?' go':''}${be}" data-rk="${r.rk}" data-po="${center ? 0 : 1}"${r.go?` ${r.go} title="열어 보기"`:''} style="grid-column:1">${lab}</div>`;
+    C.groups.forEach(g => g.subs.forEach((s, ci) => {
+      const col = C.place[s.id], L2 = C.L2[s.id], edge = (ci===0 ? ' cf' : '') + (ci===g.subs.length-1 ? ' cl' : ''), cc = catById(s.cat)?.color || '#8a8a8a';
+      const inner = entriesOf(s, r, L2) + dotsOf(s, r);
+      h += `<div class="pc${blk?' blk':''}${r.td?' td':''}${inner?'':' none'}${edge}${be}" data-col="${s.id}" data-fk="c:${s.id}:${r.rk}" data-rk="${r.rk}" style="grid-column:${col};--n:${st.view==='week' ? L2.n : 1};--cc:${cc}" data-act="plus" data-t="pc|${s.id}|${r.key}" data-drop="pc|${s.id}|${r.key}">${lanesHTML(s, r, L2)}<div class="pin">${inner}</div><span class="pcplus" aria-hidden="true">+</span>${inner ? `<button class="pcadd" data-act="plus" data-t="pc|${s.id}|${r.key}" aria-label="${esc(s.name)}에 추가">+</button>` : ''}</div>`;
+    }));
+  });
+  return `<div class="hblk" data-pv="${pvOf()}" data-pa="${pa}" data-pb="${pb}">${h}</div>`;
+}
+const hIn = B => { const [a, b] = halRange(); return !!B && b >= B[0] && a <= B[1]; };
+function halTableV(subs){
+  const C = hCols(subs), B = HB = hBounds(subs);
+  if (B){ const k0 = pvOf(); let n = 0; while (n++ < 800 && halRange()[1] < B[0]) vStep(1); while (n++ < 1600 && halRange()[0] > B[1]) vStep(-1); hMoved = pvOf()!==k0; }   // this period, kept inside the table
+  const seen = new Set(), s0 = vSnap(); let body = hBlock(seen, C, B, true);
+  vStep(-1); if (hIn(B)) body = hBlock(seen, C, B, false) + body; Object.assign(st, s0);
+  vStep(1); if (hIn(B)) body += hBlock(seen, C, B, false); Object.assign(st, s0);
+  let h = `<div class="hh corner" style="grid-row:1;grid-column:1">${hWhat()}</div>`;
+  C.groups.forEach(g => g.subs.forEach((s, ci) => { const edge = (ci===0 ? ' cf' : '') + (ci===g.subs.length-1 ? ' cl' : ''), cc = catById(s.cat)?.color || '#8a8a8a', pp = pct(progSub(s.id));
+    h += `<button class="hh subh top${edge}" data-col="${s.id}" data-fk="h:${s.id}" style="grid-row:1;grid-column:${C.place[s.id]};--cc:${cc}" data-act="hsub" data-s="${s.id}" data-c="${s.cat}"><span class="nm">${esc(s.name)}</span><small>${pp}%</small><i class="pbar"><b style="width:${pp}%"></b></i></button>`; }));
+  return `<div class="ht split hv ${st.view}${halRows0()[0]?.range?' range':''} v${S.set.hv} wide nolab" style="grid-template-columns:${C.cols.join(' ')};grid-template-rows:32px">${h}${body}</div>`;
+}
+// the rounded top of the first row and bottom of the last one
+function hEnds(ht){ ht.querySelectorAll('.hblk .r0, .hblk .rl').forEach(e => e.classList.remove('r0', 'rl'));
+  const bs = [...ht.querySelectorAll(':scope > .hblk')].filter(b => b.firstElementChild);
+  bs[0]?.querySelectorAll(':scope > .bf').forEach(e => e.classList.add('r0')); bs[bs.length - 1]?.querySelectorAll(':scope > .bl').forEach(e => e.classList.add('rl')); }
+// one more period above (-1) or below (+1); false once the table already reaches the first / last thing
+function hAdd(t, dir){
+  const ht = t.querySelector('.ht.hv'); if (!ht || !HB) return false;
+  const bs = ht.querySelectorAll(':scope > .hblk'), edge = dir < 0 ? bs[0] : bs[bs.length - 1]; if (!edge) return false;
+  const s0 = vSnap(); let html = '';
+  try { pvSet(edge.dataset.pv); vStep(dir);
+    if (hIn(HB)){ const seen = new Set([...ht.querySelectorAll('.hlab[data-rk]')].map(e => e.dataset.rk)); html = hBlock(seen, hCols(visSubs()), HB, false); } }
+  finally { Object.assign(st, s0); }
+  if (!html) return false;
+  edge.insertAdjacentHTML(dir < 0 ? 'beforebegin' : 'afterend', html); hEnds(ht);
+  if (ht.classList.contains('hfz')) hWiden(ht, dir < 0 ? edge.previousElementSibling : edge.nextElementSibling); return true;
+}
+// something in a new period wider than its column: that column grows (for the whole table)
+function hWiden(ht, blk){ if (!blk) return; let cols = null;
+  blk.querySelectorAll(':scope > .pc').forEach(e => { const over = e.scrollWidth - e.clientWidth; if (over <= 1) return;
+    cols ||= ht.style.getPropertyValue('--hcols').trim().split(/\s+/); const i = (parseInt(e.style.gridColumnStart) || 1) - 1;
+    if (cols[i]) cols[i] = (parseFloat(cols[i]) + over + 2) + 'px'; });
+  if (cols) ht.style.setProperty('--hcols', cols.join(' ')); }
+// a few screens of table above and below (ref: a row to measure from; none: what's in view, kept still on screen)
+function hFill(t, ref, up, want){
+  const ht = t.querySelector('.ht.hv'); if (!ht) return; want = want || t.clientHeight * 2.5;
+  const blks = () => ht.querySelectorAll(':scope > .hblk'), tr = () => (ref || t).getBoundingClientRect();
+  const m0 = MEMO; if (!m0) MEMO = new Map();
+  try {
+    for (let n = 0; n < 16; n++){ const bs = blks(); if (bs[bs.length - 1].getBoundingClientRect().bottom - tr().bottom >= want || !hAdd(t, 1)) break; }
+    if (up) for (let n = 0; n < 16; n++){ if (tr().top - blks()[0].getBoundingClientRect().top >= want) break;
+      const h0 = t.scrollHeight; if (!hAdd(t, -1)) break; if (!ref){ t.scrollTop += t.scrollHeight - h0; vMark(t); } }
+  } finally { if (!m0) MEMO = null; }
+}
+// the block in the middle of the box
+function hMid(t){ const r = t.getBoundingClientRect(), y = r.top + t.clientHeight / 2;
+  const e = document.elementFromPoint(r.left + 20, y)?.closest?.('.hblk'); if (e && t.contains(e)) return e;
+  return [...t.querySelectorAll('.hblk')].find(b => { const q = b.getBoundingClientRect(); return q.top <= y && q.bottom > y; }); }
 // 배치 2·3: the same table turned on its side — 세부할일 as rows, time running left to right
 function halTableT(subs){
   const rows = hRows(), two = new Set(subs.map(s => s.cat)).size > 1, c0 = two ? 3 : 2, dmon = st.view==='month' && !rows[0].range, top = dmon ? 2 : 1;
@@ -3253,7 +3342,7 @@ const vName = () => st.view==='day' ? `${st.m+1}.${addDays(st.wk, st.sel).getDat
 // the pages: this one first in the page (so everything that looks for "the" calendar finds it), shown between the one before and after
 function vPages(){
   const s0 = vSnap(), fill = !st.portrait && st.view!=='month' ? ' fill' : '', out = [];
-  [0, -1, 1].forEach(off => { Object.assign(st, s0); if (off) vStep(off);
+  [0, -1, 1, -2, 2].forEach(off => { Object.assign(st, s0); if (off) vGo(off);   // two pages each way: one fling can go that far
     out.push(`<section class="vpg${fill}" data-off="${off}" data-key="${vKey()}" data-name="${esc(vName())}" style="order:${off}">${body()}</section>`); });
   Object.assign(st, s0); return out.join('');
 }
@@ -3275,22 +3364,24 @@ function vScroll(m){
   const mr = m.getBoundingClientRect(), mid = mr.top + m.clientHeight / 2;
   const p = [...m.querySelectorAll(':scope > #pg > .vpg')].find(p => { const r = p.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
   if (!p || p.dataset.off==='0') return;
-  st.vAt = {key:p.dataset.key, dy:p.getBoundingClientRect().top - mr.top}; vStep(+p.dataset.off); vRedraw(+p.dataset.off);
+  st.vAt = {key:p.dataset.key, dy:p.getBoundingClientRect().top - mr.top}; vGo(+p.dataset.off); vRedraw(+p.dataset.off);
 }
-// the page scrolled into becomes this one: the far page goes, and only the one new page beyond it is drawn
+// the page scrolled into becomes this one: pages too far away go, and only the new ones beyond it are drawn
 function vShift(off){
-  const pg = app.querySelector('#pg'), ps = [...pg.querySelectorAll(':scope > .vpg')], by = o => ps.find(p => +p.dataset.off===o);
-  const nc = by(off), oc = by(0), far = by(-off); if (Math.abs(off)!==1 || !nc || !oc || !far || ps.length!==3) return null;
-  pg.removeChild(far);
-  oc.dataset.off = -off; oc.style.order = -off; nc.dataset.off = 0; nc.style.order = 0; pg.prepend(nc);   // this page first in the page
-  const s0 = vSnap(); vStep(off); const sec = document.createElement('section');
-  sec.className = oc.className; sec.dataset.off = off; sec.dataset.key = vKey(); sec.dataset.name = vName(); sec.style.order = off; sec.innerHTML = body();
-  Object.assign(st, s0); pg.append(sec); return sec;
+  const pg = app.querySelector('#pg'), ps = [...pg.querySelectorAll(':scope > .vpg')], nc = ps.find(p => +p.dataset.off===off);
+  if (!off || Math.abs(off) > 2 || !nc || ps.length!==5) return null;
+  ps.forEach(p => { const o = +p.dataset.off - off; if (Math.abs(o) > 2) pg.removeChild(p); else { p.dataset.off = o; p.style.order = o; } });
+  pg.prepend(nc);   // this page first in the page
+  const s0 = vSnap(), made = [];
+  for (let o = -2; o <= 2; o++){ if (pg.querySelector(`:scope > .vpg[data-off="${o}"]`)) continue;
+    Object.assign(st, s0); vGo(o); const sec = document.createElement('section');
+    sec.className = nc.className; sec.dataset.off = o; sec.dataset.key = vKey(); sec.dataset.name = vName(); sec.style.order = o; sec.innerHTML = body(); pg.append(sec); made.push(sec); }
+  Object.assign(st, s0); return made;
 }
 function vRedraw(off){ MEMO = new Map(); try {
   const h = app.querySelector('header'); if (h) h.outerHTML = header();
   const sec = off ? vShift(off) : null;
-  if (sec){ LR = sec; try { layout0(); } finally { LR = null; } vAnchor(); fitTitle(); return; }
+  if (sec){ sec.forEach(s => { LR = s; try { layout0(); } finally { LR = null; } }); vAnchor(); fitTitle(); return; }
   app.querySelector('#pg').innerHTML = pgHTML(); layout(); vAnchor(); fitTitle(); fitBoxes(); spanJoin(); } finally { MEMO = null; } }
 // 목표: the same inside the roadmap box — the rows of the period before and after run on above and below
 function hRows(){
@@ -3305,17 +3396,24 @@ function hRows(){
 function hAnchor(){ if (!vMode() || !st.hal) return; const t = app.querySelector('.htable'), m = app.querySelector('main'); if (!t || !m) return;
   t.classList.add('vroll'); t.style.height = Math.max(260, m.getBoundingClientRect().bottom - t.getBoundingClientRect().top - 6) + 'px';
   const a = st.vAt, hd = t.querySelector('.hh.subh')?.offsetHeight || 32; st.vAt = null;
-  const r = (a && t.querySelector(`.hlab[data-rk="${a.key}"]`)) || t.querySelector('.hlab[data-po="0"]'); if (!r) return;
+  const c = t.querySelector('.hlab[data-po="0"]'); if (!c) return;
+  const ht = t.querySelector('.ht.hv'); hEnds(ht); hFill(t, c, true, t.clientHeight * 1.3);   // a little now; the rest once things are still
+  // the column widths are fixed now, so a period added later lays out on its own instead of the whole table again
+  ht.style.setProperty('--hcols', getComputedStyle(ht).gridTemplateColumns); ht.classList.add('hfz');
+  clearTimeout(hIdle); hIdle = setTimeout(() => { if (st.hal && t.isConnected) vLater(); }, 200);
+  const r = (a && t.querySelector(`.hlab[data-rk="${a.key}"]`)) || c;
   vBusy = true; t.scrollTop += r.getBoundingClientRect().top - t.getBoundingClientRect().top - (a ? a.dy : hd); vMark(t); vLast = 0;
+  if (hMoved){ hMoved = false; const h = app.querySelector('header'); if (h) h.outerHTML = header(); fitTitle(); }   // the period was moved into the table: the title says so
   requestAnimationFrame(() => requestAnimationFrame(() => { vBusy = false; })); }
+// came to rest: more table above (kept still on screen) and below, if it's getting near the end
 function hScroll(t){
   if (!vMode() || !st.hal || vBusy || st.ed || st.qp || drag || vZoomed()) return;
-  const tr = t.getBoundingClientRect(), mid = tr.top + t.clientHeight / 2;
-  const r = [...t.querySelectorAll('.hlab[data-po]')].find(r => { const b = r.getBoundingClientRect(); return b.top <= mid && b.bottom > mid; });
-  if (!r || r.dataset.po==='0') return;
-  const po = +r.dataset.po; st.vAt = {key:r.dataset.rk, dy:r.getBoundingClientRect().top - tr.top}; for (let i = 0; i < Math.abs(po); i++) vStep(Math.sign(po));
-  MEMO = new Map(); try { const h = app.querySelector('header'); if (h) h.outerHTML = header(); t.innerHTML = halTable(); hAnchor(); fitTitle(); } finally { MEMO = null; }
+  hFill(t, null, true, t.clientHeight * 3); vTitle(t);
 }
+// while it scrolls: only more rows below (adding above would stop a fling on phones), at most one period a frame
+function hDown(t){ if (st.ed || st.qp || drag || vZoomed()) return; const ht = t.querySelector('.ht.hv'); if (!ht) return;
+  const bs = ht.querySelectorAll(':scope > .hblk'), l = bs[bs.length - 1]; if (!l) return;
+  if (l.getBoundingClientRect().bottom - t.getBoundingClientRect().bottom < t.clientHeight * 2){ const m0 = MEMO; if (!m0) MEMO = new Map(); try { hAdd(t, 1); } finally { if (!m0) MEMO = null; } } }
 // while scrolling only the title follows the page in the middle; the pages themselves change once it all comes to rest
 function vSettle(){ vIdle = 0; if (vTouch || !vMode()) return; const m = app.querySelector('main'); if (m && vOn()) vScroll(m);
   const t = app.querySelector('.htable.vroll'); if (t && st.hal) hScroll(t); }
@@ -3323,7 +3421,8 @@ const vLater = () => { clearTimeout(vIdle); vIdle = setTimeout(vSettle, 160); };
 function vTitle(t){ if (vZoomed() || st.ed || st.qp) return; let off = 0;
   const tr = t.getBoundingClientRect(), mid = tr.top + t.clientHeight / 2, at = el => { const r = el.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; };
   if (t.tagName==='MAIN'){ if (!vOn()) return; const p = [...t.querySelectorAll(':scope > #pg > .vpg')].find(at); off = p ? +p.dataset.off : 0; }
-  else { if (!st.hal) return; const r = [...t.querySelectorAll('.hlab[data-po]')].find(at); off = r ? +r.dataset.po : 0; }
+  else { if (!st.hal) return; const b = hMid(t); if (!b || b.dataset.pv===pvOf()) return;
+    pvSet(b.dataset.pv); const h = app.querySelector('header'); if (h) h.outerHTML = header(); const c = t.querySelector('.hh.corner'); if (c) c.textContent = hWhat(); fitTitle(); return; }
   if (off===vLast) return; vLast = off;
   const s0 = vSnap(); for (let i = 0; i < Math.abs(off); i++) vStep(Math.sign(off));
   const h = app.querySelector('header'); if (h) h.outerHTML = header(); Object.assign(st, s0); fitTitle(); }
@@ -3332,9 +3431,13 @@ document.addEventListener('touchstart', () => { vTouch = true; clearTimeout(vIdl
 document.addEventListener('scroll', e => { const t = e.target; if (!t || t.nodeType!==1 || !(t.tagName==='MAIN' || t.classList.contains('htable'))) return;
   if (t===vSetEl && Math.abs(t.scrollTop - vSetTop) < 1) return;   // the app's own move
   vSetEl = null; if (!vMode() || vZoomed()) return; vLater();
-  if (!vRaf) vRaf = requestAnimationFrame(() => { vRaf = 0; vTitle(t); }); }, true);
+  if (!vRaf) vRaf = requestAnimationFrame(() => { vRaf = 0; vTitle(t); if (st.hal && t.classList.contains('htable')) hDown(t); }); }, true);
 const body = () => st.hal ? halView() : st.view==='year' || st.view==='years' ? yearView() : st.view==='month' ? monthView() : weekView();
+function hKeep(){ const t = app.querySelector('.htable.vroll'), tt = t?.getBoundingClientRect().top, r = t && [...t.querySelectorAll('.hlab[data-po]')].find(r => r.getBoundingClientRect().bottom > tt + 30);
+  if (r) st.vAt = {key:r.dataset.rk, dy:r.getBoundingClientRect().top - tt}; }
 function refreshBehind(){
+  if (vMode() && st.hal && app.querySelector('.htable.vroll')){ const m = app.querySelector('main'), top = m.scrollTop; hKeep();
+    MEMO = new Map(); try { app.querySelector('#pg').innerHTML = pgHTML(); layout(); m.scrollTop = top; hAnchor(); } finally { MEMO = null; } return; }
   const m = app.querySelector('main'), top = m.scrollTop, ht = app.querySelector('.htable'), hs = ht && [ht.scrollTop, ht.scrollLeft];
   app.querySelector('#pg').innerHTML = pgHTML(); layout(); m.scrollTop = top;
   const nt = app.querySelector('.htable'); if (nt && hs){ if (vMode() && st.hal){ nt.classList.add('vroll'); nt.style.height = ht.style.height; } nt.scrollTop = hs[0]; nt.scrollLeft = hs[1]; }
@@ -4967,8 +5070,7 @@ addEventListener('resize', () => { if (Z.s > 1.01){ layout(); applyZoom(); } });
   render = function(){ ttKeep(); const k = Z.s > 1.01;
     if (!st.vAt && !st.vJump){ const m = app.querySelector('main'), mt = m?.getBoundingClientRect().top;   // 세로로: an ordinary redraw keeps what's on screen where it is
       if (vOn()){ const p = m?.querySelector('.vpg[data-off="0"]'); if (p) st.vAt = {key:p.dataset.key, dy:p.getBoundingClientRect().top - mt}; }
-      else if (vMode() && st.hal){ const t = app.querySelector('.htable.vroll'), tt = t?.getBoundingClientRect().top, r = t && [...t.querySelectorAll('.hlab[data-po]')].find(r => r.getBoundingClientRect().bottom > tt + 30);
-        if (r) st.vAt = {key:r.dataset.rk, dy:r.getBoundingClientRect().top - tt}; } }
+      else if (vMode() && st.hal) hKeep(); }
     st.vJump = false;
     if (k){ st.slide = null; st.dslide = null; }   // no sliding while zoomed in
     const v = r0.apply(this, arguments); fitTitle(); fitBoxes(); spanJoin(); vAnchor(); hAnchor(); ttPlace(); if (k){ app.querySelector('main')?.classList.add('zm'); applyZoom(); } else zchip.hidden = true; fitSheet(); fitZoom(); return v; };
