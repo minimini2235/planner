@@ -2943,12 +2943,13 @@ function hAdd(t, dir){
   edge.insertAdjacentHTML(dir < 0 ? 'beforebegin' : 'afterend', html); hEnds(ht);
   if (ht.classList.contains('hfz')) hWiden(ht, dir < 0 ? edge.previousElementSibling : edge.nextElementSibling); return true;
 }
-// something in a new period wider than its column: that column grows (for the whole table)
-function hWiden(ht, blk){ if (!blk) return; let cols = null;
+// something in a new period wider than its column: that column grows (for the whole table) — but only once it's still
+// (a wider column reflows every row above too, which would shove what's on screen while it scrolls)
+function hWiden(ht, blk){ if (!blk) return; let cols = ht._wide || null;
   blk.querySelectorAll(':scope > .pc').forEach(e => { const over = e.scrollWidth - e.clientWidth; if (over <= 1) return;
     cols ||= ht.style.getPropertyValue('--hcols').trim().split(/\s+/); const i = (parseInt(e.style.gridColumnStart) || 1) - 1;
     if (cols[i]) cols[i] = (parseFloat(cols[i]) + over + 2) + 'px'; });
-  if (cols) ht.style.setProperty('--hcols', cols.join(' ')); }
+  if (cols) ht._wide = cols; }
 // a few screens of table above and below (ref: a row to measure from; none: what's in view, kept still on screen)
 function hFill(t, ref, up, want){
   const ht = t.querySelector('.ht.hv'); if (!ht) return; want = want || t.clientHeight * 2.5;
@@ -3408,7 +3409,21 @@ function hAnchor(){ if (!vMode() || !st.hal) return; const t = app.querySelector
 // came to rest: more table above (kept still on screen) and below, if it's getting near the end
 function hScroll(t){
   if (!vMode() || !st.hal || vBusy || st.ed || st.qp || drag || vZoomed()) return;
-  hFill(t, null, true, t.clientHeight * 3); vTitle(t);
+  // phones keep a fling (and the bounce at either end) going where scripts can't always see it: moving the box then would be
+  // undone by the fling — the table jumps back. so: only when it hasn't moved for two frames and sits inside its ends
+  const s0 = t.scrollTop;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!t.isConnected || vTouch || st.ed || st.qp || drag) return;
+    const s1 = t.scrollTop, max = t.scrollHeight - t.clientHeight;
+    if (Math.abs(s1 - s0) > .5 || s1 < 0 || s1 > max + 1){ vLater(); return; }
+    const ht = t.querySelector('.ht.hv'), tt = t.getBoundingClientRect().top;
+    const r = [...t.querySelectorAll('.hlab[data-rk]')].find(e => e.getBoundingClientRect().bottom > tt + 1); if (!ht || !r) return;
+    const dy = r.getBoundingClientRect().top - tt;
+    if (ht._wide){ ht.style.setProperty('--hcols', ht._wide.join(' ')); ht._wide = null; }
+    hFill(t, r, true, t.clientHeight * 3);
+    const d = r.getBoundingClientRect().top - tt - dy; if (Math.abs(d) > .5){ t.scrollTop += d; vMark(t); }   // what was on screen stays put
+    vTitle(t);
+  }));
 }
 // while it scrolls: only more rows below (adding above would stop a fling on phones), at most one period a frame
 function hDown(t){ if (st.ed || st.qp || drag || vZoomed()) return; const ht = t.querySelector('.ht.hv'); if (!ht) return;
