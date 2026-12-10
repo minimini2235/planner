@@ -2640,8 +2640,8 @@ function ttLayout(k, runs){
   return {labs, h, top, total:y};
 }
 function ttHTML(k){
-  if (st.tt && st.tt.k!==k) st.tt = null;   // another day: an unfinished edit is dropped
-  const e = st.tt, items = ttItems(k), B = ttB(), col = ttMode()==='col';
+  // (세로로 draws the days before and after too: those just show their table — the edit belongs to its own day only)
+  const e = st.tt && st.tt.k===k ? st.tt : null, items = ttItems(k), B = ttB(), col = ttMode()==='col';
   const bar = e ? `<div class="tthd ed"><div class="ttchips">${items.length ? items.map(x => `<button class="qc${e.key===x.key?' on':''}" data-act="ttPick" data-k="${x.key}"${x.c?` style="--tc:${x.c}"`:''}>${x.c?'<i class="dot"></i>':''}${esc(x.text)}</button>`).join('') : '<span class="tthint">이날 할일이 없어요</span>'}</div>
       <div class="ttrow"><span class="tthint">${e.key ? '옆으로 끌면 바로 칠해져요 · 위아래는 살짝 누른 뒤 끌기 · 칠한 칸에서 시작하면 지워져요' : '칠할 항목을 고르거나 목록에서 끌어 오세요'}</span><button class="qfb" data-act="ttCancel">취소</button><button class="qgo" data-act="ttDone">완료</button></div></div>`
     : `<div class="tthd"><span></span><button class="qfb" data-act="ttEdit">수정</button></div>`;
@@ -3356,7 +3356,9 @@ const vZoomed = () => Z.s > 1.01 || !!app.querySelector('main.zm');
 function vAnchor(){ if (!vOn()) return; const m = app.querySelector('main'); if (!m) return;
   m.style.setProperty('--vph', m.clientHeight + 'px');
   const a = st.vAt; st.vAt = null;
-  const pg = (a && m.querySelector(`.vpg[data-key="${a.key}"]`)) || m.querySelector('.vpg[data-off="0"]'); if (!pg) return;
+  // always this page: what was kept is its place on screen. (keeping the page by its name would, after a tap on another day
+  // or the arrows, show the old day again — and once things are still the old day would come back as this one)
+  const pg = m.querySelector('.vpg[data-off="0"]'); if (!pg) return;
   vBusy = true; m.scrollTop += pg.getBoundingClientRect().top - m.getBoundingClientRect().top - (a ? a.dy : 0); vMark(m); vLast = 0;
   requestAnimationFrame(() => requestAnimationFrame(() => { vBusy = false; })); }
 // scrolled so far that the page before / after fills the middle of the screen: that page becomes this one, and new neighbours are added
@@ -3365,7 +3367,8 @@ function vScroll(m){
   const mr = m.getBoundingClientRect(), mid = mr.top + m.clientHeight / 2;
   const p = [...m.querySelectorAll(':scope > #pg > .vpg')].find(p => { const r = p.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
   if (!p || p.dataset.off==='0') return;
-  st.vAt = {key:p.dataset.key, dy:p.getBoundingClientRect().top - mr.top}; vGo(+p.dataset.off); vRedraw(+p.dataset.off);
+  st.vAt = {key:p.dataset.key, dy:p.getBoundingClientRect().top - mr.top}; vGo(+p.dataset.off);
+  if (st.tt){ st.tt = null; vRedraw(0); } else vRedraw(+p.dataset.off);   // scrolled to another day mid-edit: the 타임테이블 edit is dropped, all pages drawn again
 }
 // the page scrolled into becomes this one: pages too far away go, and only the new ones beyond it are drawn
 function vShift(off){
@@ -5083,6 +5086,7 @@ document.addEventListener('gesturechange', e => e.preventDefault());
 addEventListener('resize', () => { if (Z.s > 1.01){ layout(); applyZoom(); } });
 { const r0 = render, d0 = drawQp, e0 = redrawEd;
   render = function(){ ttKeep(); const k = Z.s > 1.01;
+    if (st.tt && !(st.view==='day' && !st.hal && st.tt.k===vKey())) st.tt = null;   // moved to another day: an unfinished 타임테이블 edit is dropped
     if (!st.vAt && !st.vJump){ const m = app.querySelector('main'), mt = m?.getBoundingClientRect().top;   // 세로로: an ordinary redraw keeps what's on screen where it is
       if (vOn()){ const p = m?.querySelector('.vpg[data-off="0"]'); if (p) st.vAt = {key:p.dataset.key, dy:p.getBoundingClientRect().top - mt}; }
       else if (vMode() && st.hal) hKeep(); }
